@@ -1,0 +1,58 @@
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "14:30" -> "2:30 PM" */
+export function time12(t) {
+  if (!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  const ap = h >= 12 ? 'PM' : 'AM';
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${ap}`;
+}
+
+/** Compact "9–1:30 PM" style range. */
+export function range12(a, b) {
+  return `${time12(a)} – ${time12(b)}`;
+}
+
+/** YYYY-MM-DD today in India time. */
+export function istToday(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 864e5);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+export function weekdayOf(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function niceDate(d, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+  if (!d) return '';
+  const date = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00+05:30`) : new Date(d);
+  return date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', ...opts });
+}
+
+export const inr = (n) =>
+  typeof n === 'number' ? n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: n % 1 ? 2 : 0 }) : '';
+
+export const telHref = (p) => `tel:${String(p || '').replace(/[^\d+]/g, '')}`;
+export const waHref = (n, text = '') => `https://wa.me/${String(n || '').replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+export const initials = (name = '') =>
+  name
+    .replace(/^(dr|mr|mrs|ms)\.?\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+
+/** Group a doctor's schedule by weekday: { 1: [{start,end,room}], ... } */
+export function scheduleByDay(schedule = []) {
+  const out = {};
+  for (const s of schedule) (out[s.day] ||= []).push(s);
+  Object.values(out).forEach((arr) => arr.sort((a, b) => a.start.localeCompare(b.start)));
+  return out;
+}
+
+export const youtubeId = (url = '') => /(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(url)?.[1];

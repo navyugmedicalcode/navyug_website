@@ -1,0 +1,71 @@
+// Icons an admin can pick for departments and highlights. Keep this list small so the bundle stays light.
+import {
+  Activity,
+  Ambulance,
+  Baby,
+  BedDouble,
+  Bone,
+  Brain,
+  Ear,
+  Eye,
+  FlaskConical,
+  HeartHandshake,
+  HeartPulse,
+  Hospital,
+  Microscope,
+  Pill,
+  ReceiptIndianRupee,
+  ScanLine,
+  Scissors,
+  ShieldCheck,
+  Smile,
+  Stethoscope,
+  Syringe,
+  Thermometer,
+  Users,
+  Wind,
+  Droplet,
+  Clock,
+  Award,
+  Building2,
+  UtensilsCrossed,
+} from 'lucide-react';
+
+export const ICONS = {
+  Activity,
+  Ambulance,
+  Baby,
+  BedDouble,
+  Bone,
+  Brain,
+  Ear,
+  Eye,
+  FlaskConical,
+  HeartHandshake,
+  HeartPulse,
+  Hospital,
+  Microscope,
+  Pill,
+  ReceiptIndianRupee,
+  ScanLine,
+  Scissors,
+  ShieldCheck,
+  Smile,
+  Stethoscope,
+  Syringe,
+  Thermometer,
+  Users,
+  Wind,
+  Droplet,
+  Clock,
+  Award,
+  Building2,
+  UtensilsCrossed,
+};
+
+export const ICON_NAMES = Object.keys(ICONS);
+
+export function DynIcon({ name, ...props }) {
+  const C = ICONS[name] || Stethoscope;
+  return <C {...props} />;
+}
