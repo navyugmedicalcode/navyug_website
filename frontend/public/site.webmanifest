@@ -1,0 +1,9 @@
+{
+  "name": "Navyug Medical Center",
+  "short_name": "Navyug",
+  "icons": [{ "src": "/logo-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/logo.png", "sizes": "512x512", "type": "image/png" }],
+  "theme_color": "#16226B",
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "start_url": "/"
+}
