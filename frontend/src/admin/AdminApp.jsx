@@ -15,6 +15,7 @@ import Batches from './inventory/Batches.jsx';
 import Suppliers from './inventory/Suppliers.jsx';
 import Purchases from './inventory/Purchases.jsx';
 import Reports from './inventory/Reports.jsx';
+import { CounterNotice } from './inventory/Compliance.jsx';
 
 function Guard({ roles, children }) {
   const { user, can } = useAuth();
@@ -61,6 +62,7 @@ export default function AdminApp() {
         <Route path="inventory/stock" element={<Stock />} />
         <Route path="inventory/batches" element={<Batches />} />
         <Route path="inventory/reports" element={<Reports />} />
+        <Route path="inventory/counter-notice" element={<CounterNotice />} />
         <Route path="inventory/purchases" element={<Guard roles={ROLE.INVENTORY}><Purchases /></Guard>} />
         <Route path="inventory/suppliers" element={<Guard roles={ROLE.INVENTORY}><Suppliers /></Guard>} />
         <Route path="settings" element={<Guard roles={ROLE.ADMIN}><SettingsPage /></Guard>} />

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Clock, Inbox, Stethoscope, Pill, PackageX, CalendarClock, IndianRupee, ArrowLeftRight, Plus, ReceiptText } from 'lucide-react';
+import { CalendarCheck, Clock, Inbox, Stethoscope, Pill, PackageX, CalendarClock, IndianRupee, ArrowLeftRight, Plus, ReceiptText, ShieldAlert } from 'lucide-react';
 import { DashboardSkeleton, ErrorState } from '../components/ui/States.jsx';
 import { useFetch } from '../lib/useFetch.js';
 import { useAuth, ROLE } from '../lib/auth.jsx';
@@ -71,6 +71,16 @@ export default function Dashboard() {
           </>
         }
       />
+
+      {data.fsda?.gaps?.length > 0 && (
+        <Link to="/admin/inventory/medicines" className="mb-6 flex items-start gap-3 rounded-2xl border border-marigold/40 bg-marigold-soft/60 p-4 hover:border-marigold">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-marigold-deep" />
+          <span className="min-w-0">
+            <span className="block font-semibold text-navy-900">Medicine disclosure for the FSDA UP order is incomplete</span>
+            <span className="block text-sm text-ink/80">Missing: {data.fsda.gaps.join(', ')}. Open the medicine master to fix it.</span>
+          </span>
+        </Link>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {content && (

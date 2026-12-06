@@ -6,6 +6,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import { Spinner } from '../../components/ui/States.jsx';
 import { Badge } from '../components/ui.jsx';
 import { StockModal } from './shared.jsx';
+import { ComplianceBar } from './Compliance.jsx';
 import { api, download } from '../../lib/api.js';
 import { useAuth, ROLE } from '../../lib/auth.jsx';
 import { inr } from '../../lib/format.js';
@@ -121,9 +122,19 @@ export default function Medicines() {
           </div>
         ),
       },
-      { key: 'mrp', label: 'MRP / Cost', render: (m) => <span className="text-sm tabular-nums">{inr(m.mrp)}<span className="block text-xs text-muted">{inr(m.purchasePrice)} + {m.gst}% GST</span></span> },
+      {
+        key: 'mrp',
+        label: 'Sale price / Purchase',
+        render: (m) => (
+          <span className="text-sm tabular-nums">
+            {inr(m.salePrice ?? m.mrp)}
+            {m.salePrice != null && m.salePrice < m.mrp && <span className="text-xs text-muted"> (MRP {inr(m.mrp)})</span>}
+            <span className="block text-xs text-muted">{m.purchasePrice ? `${inr(m.purchasePrice)} + ${m.gst}% GST` : <span className="font-semibold text-alert">Purchase price missing</span>}</span>
+          </span>
+        ),
+      },
       { key: 'rackLocation', label: 'Rack', render: (m) => m.rackLocation || '—' },
-      { key: 'active', label: 'Status', render: (m) => (m.active ? (m.showOnWebsite ? <Badge tone="completed">On website</Badge> : <Badge tone="confirmed">Internal</Badge>) : <Badge tone="cancelled">Inactive</Badge>) },
+      { key: 'active', label: 'Status', render: (m) => (m.active ? <Badge tone="completed">Listed</Badge> : <Badge tone="cancelled">Inactive</Badge>) },
     ],
     rowActions: (m) => (
       <>
@@ -158,22 +169,30 @@ export default function Medicines() {
       { name: 'unit', label: 'Stock unit', placeholder: 'Strip / Bottle / Vial' },
       { name: 'rackLocation', label: 'Rack / shelf' },
       { name: 'image', label: 'Photo', type: 'image', folder: 'medicines', help: 'Shown in the public medicine list' },
-      { section: 'Pricing & tax' },
+      { section: 'Prices (published on the website under the FSDA UP order)' },
+      { name: 'mrp', label: 'MRP (₹ per unit)', type: 'number', min: 0, required: true },
+      { name: 'purchasePrice', label: 'Purchase price (₹ per unit)', type: 'number', min: 0, required: true, help: 'Price to retailer. Updated automatically from the latest stock-in' },
+      {
+        name: 'salePrice',
+        label: 'Sale price to patient (₹ per unit)',
+        type: 'number',
+        min: 0,
+        help: 'Leave empty to sell at MRP',
+        validate: (v, values) => (values.mrp && Number(v) > Number(values.mrp) ? 'Sale price cannot be more than the MRP.' : ''),
+      },
+      { name: 'gst', label: 'GST %', type: 'number', min: 0, max: 100 },
       { name: 'hsn', label: 'HSN code' },
-      { name: 'gst', label: 'GST %', type: 'number', min: 0 },
-      { name: 'mrp', label: 'MRP (₹ per unit)', type: 'number', min: 0 },
-      { name: 'purchasePrice', label: 'Purchase price (₹ per unit)', type: 'number', min: 0 },
-      { section: 'Stock & visibility' },
+      { section: 'Stock' },
       { name: 'reorderLevel', label: 'Reorder level', type: 'number', min: 0, help: 'Low-stock alert at or below this quantity' },
       { name: 'prescriptionRequired', label: 'Prescription required', type: 'boolean' },
-      { name: 'showOnWebsite', label: 'Show in public medicine list', type: 'boolean' },
-      { name: 'active', label: 'Active', type: 'boolean' },
+      { name: 'active', label: 'Active (stocked and listed on the website)', type: 'boolean', help: 'Every active medicine is published with its prices and stock, as the FSDA order requires' },
     ],
-    defaults: { form: 'Tablet', unit: 'Strip', gst: 12, reorderLevel: 20, active: true, showOnWebsite: true, category: 'General' },
+    defaults: { form: 'Tablet', unit: 'Strip', gst: 12, reorderLevel: 20, active: true, category: 'General' },
   };
 
   return (
     <>
+      <ComplianceBar />
       <ResourcePage config={config} />
       <StockModal open={Boolean(stock)} mode={stock?.mode} medicine={stock?.medicine} onClose={() => setStock(null)} onDone={() => reloadRef.current()} />
       <BulkUpload open={bulk} onClose={() => setBulk(false)} onDone={() => reloadRef.current()} />

@@ -7,6 +7,7 @@ import { download } from '../../lib/api.js';
 import { PageTitle, Table, th, td } from '../components/ui.jsx';
 
 const REPORTS = [
+  { id: 'price-list', title: 'Medicine price list (FSDA)', text: 'Brand, generic, manufacturer, purchase price, sale price, MRP and stock of every active medicine. Print it for the counter.', range: false },
   { id: 'stock', title: 'Current stock', text: 'Every active medicine with stock, reorder level, value and status.', range: false },
   { id: 'expiry', title: 'Expiry', text: 'Batches that have expired or expire within the alert window.', range: false },
   { id: 'movement', title: 'Stock movements', text: 'All stock in and out entries with reason, reference and user.', range: true },

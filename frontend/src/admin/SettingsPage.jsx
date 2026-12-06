@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { ErrorState, Spinner } from '../components/ui/States.jsx';
 import { useFetch, clearFetchCache } from '../lib/useFetch.js';
 import { useSite } from '../lib/site.jsx';
 import { api } from '../lib/api.js';
-import { FormFields } from './components/Form.jsx';
+import { FormFields, getPath } from './components/Form.jsx';
+import { validateFields } from '../lib/validate.js';
 import { PageTitle } from './components/ui.jsx';
 
 const TABS = {
@@ -16,7 +18,7 @@ const TABS = {
       { name: 'legalName', label: 'Legal name (footer copyright)' },
       { name: 'tagline', label: 'Home page headline', full: true },
       { name: 'shortDescription', label: 'Short description', type: 'textarea', rows: 2, help: 'Used in the footer and search results' },
-      { name: 'established', label: 'Year established', type: 'number' },
+      { name: 'established', label: 'Year established', type: 'number', min: 1800, max: 2100 },
       { section: 'Numbers shown on the home page' },
       { name: 'stats.beds', label: 'Beds', type: 'number' },
       { name: 'stats.doctors', label: 'Doctors', type: 'number' },
@@ -30,18 +32,18 @@ const TABS = {
       { name: 'contact.addressLine', label: 'Address', full: true },
       { name: 'contact.city', label: 'City' },
       { name: 'contact.state', label: 'State' },
-      { name: 'contact.pincode', label: 'PIN code' },
+      { name: 'contact.pincode', label: 'PIN code', maxLength: 6 },
       { name: 'contact.email', label: 'Email', type: 'email' },
-      { name: 'contact.phone', label: 'Front desk phone' },
-      { name: 'contact.phoneAlt', label: 'Second phone' },
-      { name: 'contact.emergency', label: 'Emergency number' },
-      { name: 'contact.ambulance', label: 'Ambulance number' },
+      { name: 'contact.phone', label: 'Front desk phone', type: 'tel' },
+      { name: 'contact.phoneAlt', label: 'Second phone', type: 'tel' },
+      { name: 'contact.emergency', label: 'Emergency number', type: 'tel' },
+      { name: 'contact.ambulance', label: 'Ambulance number', type: 'tel' },
       { name: 'contact.whatsapp', label: 'WhatsApp number (with 91)', placeholder: '919876543210' },
       { name: 'contact.workingHours', label: 'Working hours line' },
       { name: 'contact.mapLink', label: 'Google Maps link (for Directions)', type: 'url', full: true },
       { name: 'contact.mapEmbedUrl', label: 'Google Maps embed URL', type: 'url', full: true, help: 'Google Maps → Share → Embed a map → copy the src="…" link' },
       { section: 'Insurance desk' },
-      { name: 'insurance.deskPhone', label: 'Insurance desk phone', help: 'Leave empty to use the front desk phone' },
+      { name: 'insurance.deskPhone', label: 'Insurance desk phone', type: 'tel', help: 'Leave empty to use the front desk phone' },
       { name: 'insurance.deskHours', label: 'Desk hours' },
       { name: 'insurance.deskLocation', label: 'Where to find the desk', full: true, placeholder: 'Ground floor, next to the billing counter' },
       { section: 'OPD timings' },
@@ -76,12 +78,36 @@ const TABS = {
   pharmacy: {
     label: 'Pharmacy',
     fields: [
-      { section: 'Public medicine list' },
-      { name: 'medicine.showPublicCatalogue', label: 'Show the medicine list on the website', type: 'boolean' },
-      { name: 'medicine.showStock', label: 'Show availability (in stock / low / out)', type: 'boolean' },
-      { name: 'medicine.showPrice', label: 'Show MRP', type: 'boolean' },
+      { section: 'Pharmacy licence (published on the Medicines page, as the FSDA UP order requires)' },
+      { name: 'pharmacy.name', label: 'Pharmacy name (as on the drug licence)', placeholder: 'Navyug Medical Center Pharmacy' },
+      { name: 'pharmacy.licenceHolder', label: 'Licence holder (proprietor or firm)' },
+      { name: 'pharmacy.address', label: 'Licensed premises address', type: 'textarea', rows: 2, help: 'Leave empty to use the hospital address' },
+      {
+        name: 'pharmacy.licences',
+        label: 'Drug licences',
+        type: 'objects',
+        addLabel: 'Add licence',
+        help: 'Usually Form 20 and Form 21 for a retail pharmacy',
+        fields: [
+          { name: 'form', label: 'Licence form', placeholder: 'Form 20', maxLength: 30 },
+          { name: 'number', label: 'Licence number', required: true, maxLength: 60 },
+          { name: 'validTill', label: 'Valid till', type: 'date' },
+        ],
+      },
+      { section: 'Appointed pharmacist' },
+      {
+        name: 'pharmacy.pharmacists',
+        label: 'Pharmacist(s) on duty',
+        type: 'objects',
+        addLabel: 'Add pharmacist',
+        fields: [
+          { name: 'name', label: 'Full name', required: true, maxLength: 100, personName: true },
+          { name: 'registrationNo', label: 'Pharmacy Council registration no.', required: true, maxLength: 60 },
+          { name: 'photo', label: 'Photo', type: 'image', folder: 'pharmacy', full: true },
+        ],
+      },
       { section: 'Inventory alerts' },
-      { name: 'inventory.expiryAlertDays', label: 'Warn about expiry this many days ahead', type: 'number', min: 1 },
+      { name: 'inventory.expiryAlertDays', label: 'Warn about expiry this many days ahead', type: 'number', min: 1, max: 730 },
       { name: 'inventory.defaultReorderLevel', label: 'Default reorder level for new medicines', type: 'number', min: 0 },
     ],
   },
@@ -98,15 +124,31 @@ const TABS = {
 export default function SettingsPage() {
   const { data, error, loading, reload } = useFetch('/public/settings', { cacheMs: 0 });
   const site = useSite();
-  const [tab, setTab] = useState('general');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(() => (TABS[params.get('tab')] ? params.get('tab') : 'general'));
   const [values, setValues] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
   useEffect(() => {
     if (data) setValues(data);
   }, [data]);
 
   const save = async (e) => {
     e.preventDefault();
+    // Settings are spread over tabs: check them all and open the first tab with a problem.
+    const problems = {};
+    let firstTab = null;
+    for (const [key, t] of Object.entries(TABS)) {
+      const found = validateFields(t.fields, values, getPath);
+      if (Object.keys(found).length && !firstTab) firstTab = key;
+      Object.assign(problems, found);
+    }
+    setErrors(problems);
+    if (firstTab) {
+      setTab(firstTab);
+      toast.error(`Please fix the highlighted field${Object.keys(problems).length > 1 ? 's' : ''} on the ${TABS[firstTab].label} tab.`);
+      return;
+    }
     setSaving(true);
     try {
       const saved = await api('/admin/settings', { method: 'PUT', body: values });
@@ -115,6 +157,11 @@ export default function SettingsPage() {
       site.reload?.();
       toast.success('Settings saved. The website now shows the new details.');
     } catch (err) {
+      if (err.details) {
+        setErrors(err.details);
+        const tabWithError = Object.keys(TABS).find((k) => TABS[k].fields.some((f) => err.details[f.name]));
+        if (tabWithError) setTab(tabWithError);
+      }
       toast.error(err.message);
     } finally {
       setSaving(false);
@@ -146,7 +193,7 @@ export default function SettingsPage() {
     <form onSubmit={save}>
       <PageTitle
         title="Site settings"
-        intro="Hospital details used across the website: contact numbers, timings, about page, and pharmacy visibility."
+        intro="Hospital details used across the website: contact numbers, timings, about page, and pharmacy licence details."
         actions={
           <button type="submit" disabled={saving} className="btn-primary">
             {saving ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />} Save settings
@@ -161,7 +208,7 @@ export default function SettingsPage() {
         ))}
       </div>
       <div className="rounded-2xl border border-line bg-white p-6">
-        <FormFields fields={TABS[tab].fields} values={values} onChange={setValues} />
+        <FormFields fields={TABS[tab].fields} values={values} onChange={setValues} errors={errors} />
       </div>
       <div className="mt-5 flex justify-end">
         <button type="submit" disabled={saving} className="btn-primary">

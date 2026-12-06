@@ -308,3 +308,18 @@ details > summary {
 details > summary::-webkit-details-marker {
   display: none;
 }
+
+/* Counter QR notice (admin → Medicines): print only the notice, on its own page. */
+@media print {
+  body:has(.counter-notice) * {
+    visibility: hidden;
+  }
+  .counter-notice,
+  .counter-notice * {
+    visibility: visible;
+  }
+  .counter-notice {
+    position: absolute;
+    inset: 0 0 auto 0;
+  }
+}
