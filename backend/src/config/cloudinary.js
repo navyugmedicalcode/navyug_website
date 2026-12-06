@@ -19,6 +19,7 @@ export function uploadBuffer(buffer, { folder = 'misc', resourceType = 'auto', f
   if (!cloudinaryReady) {
     const err = new Error('File uploads are not configured. Add Cloudinary keys to backend/.env');
     err.status = 503;
+    err.expose = true; // safe to show the admin
     return Promise.reject(err);
   }
   return new Promise((resolve, reject) => {

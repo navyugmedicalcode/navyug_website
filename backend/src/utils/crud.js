@@ -29,12 +29,14 @@ export function crudRouter(Model, opts = {}) {
     deleteRoles = ROLE.ADMIN,
     activeField = 'active',
     protectedFields = [],
+    select = '',
     label = (d) => d.name || d.title || d.question || d._id,
     extend,
   } = opts;
 
   const router = Router();
-  const strip = (body = {}) => {
+  const strip = (body) => {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Send the record as a JSON object.');
     const out = { ...body };
     for (const f of [...SYSTEM_FIELDS, ...protectedFields]) delete out[f];
     return out;
@@ -67,10 +69,10 @@ export function crudRouter(Model, opts = {}) {
     const page = Math.max(1, parseInt(q(req, 'page'), 10) || 1);
     const limit = Math.min(500, Math.max(1, parseInt(q(req, 'limit'), 10) || 100));
     const sortParam = q(req, 'sort');
-    const sortBy = /^[-\w ]{1,60}$/.test(sortParam) ? sortParam : sort;
+    const sortBy = /^[-\w ]{1,60}$/.test(sortParam) && !/password|token|lock|failed/i.test(sortParam) ? sortParam : sort;
 
     const [items, total] = await Promise.all([
-      Model.find(filter).sort(sortBy).skip((page - 1) * limit).limit(limit).populate(populate).lean(),
+      Model.find(filter).select(select).sort(sortBy).skip((page - 1) * limit).limit(limit).populate(populate).lean(),
       Model.countDocuments(filter),
     ]);
     res.json({ items, total, page, pages: Math.ceil(total / limit) || 1 });
@@ -81,7 +83,7 @@ export function crudRouter(Model, opts = {}) {
     const { key } = req.params;
     const where = mongoose.isValidObjectId(key) ? { _id: key } : { slug: key };
     if (activeField && Model.schema.path(activeField) && !isStaff(req)) where[activeField] = true;
-    const doc = await Model.findOne(where).populate(populate).lean();
+    const doc = await Model.findOne(where).select(select).populate(populate).lean();
     if (!doc) throw new HttpError(404, `${entity} not found.`);
     res.json(doc);
   });
@@ -93,6 +95,7 @@ export function crudRouter(Model, opts = {}) {
   });
 
   router.put('/:id', protect, allow(...writeRoles), async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid id.');
     const doc = await Model.findById(req.params.id);
     if (!doc) throw new HttpError(404, `${entity} not found.`);
     doc.set(strip(req.body));
@@ -102,6 +105,7 @@ export function crudRouter(Model, opts = {}) {
   });
 
   router.delete('/:id', protect, allow(...deleteRoles), async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid id.');
     const doc = await Model.findByIdAndDelete(req.params.id);
     if (!doc) throw new HttpError(404, `${entity} not found.`);
     logActivity(req, 'delete', entity, doc._id, `Deleted ${entity}: ${label(doc)}`);

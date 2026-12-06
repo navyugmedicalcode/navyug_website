@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { Settings } from '../models/Settings.js';
+import { passwordProblem } from '../utils/validators.js';
 
 /**
  * Runs once per cold start after MongoDB connects:
@@ -11,11 +12,13 @@ import { Settings } from '../models/Settings.js';
 export async function bootstrap() {
   try {
     if (!(await User.exists({}))) {
-      if (env.admin.email && env.admin.password.length >= 8) {
+      const problem = passwordProblem(env.admin.password, env.admin);
+      if (env.admin.email && problem) console.warn(`[bootstrap] ADMIN_PASSWORD: ${problem}`);
+      if (env.admin.email && !problem) {
         await User.create({ name: env.admin.name, email: env.admin.email, password: env.admin.password, role: 'admin' });
         console.log(`[bootstrap] Admin account created: ${env.admin.email}`);
-      } else {
-        console.warn('[bootstrap] No users yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ chars) in .env to create the first admin.');
+      } else if (!env.admin.email) {
+        console.warn('[bootstrap] No users yet. Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters with a letter and a number) in .env to create the first admin.');
       }
     }
     await ensureExtraUsers();
@@ -33,11 +36,12 @@ export async function bootstrap() {
 export async function ensureExtraUsers() {
   for (const u of env.extraUsers) {
     if (!u.email || !u.password) continue;
-    if (u.password.length < 8) {
-      console.warn(`[bootstrap] ${u.role.toUpperCase()}_PASSWORD must be at least 8 characters; ${u.email} not created.`);
+    if (await User.exists({ email: u.email })) continue;
+    const problem = passwordProblem(u.password, u);
+    if (problem) {
+      console.warn(`[bootstrap] ${u.role.toUpperCase()}_PASSWORD: ${problem} ${u.email} not created.`);
       continue;
     }
-    if (await User.exists({ email: u.email })) continue;
     await User.create({ name: u.name, email: u.email, password: u.password, role: u.role });
     console.log(`[bootstrap] ${u.role} account created: ${u.email}`);
   }

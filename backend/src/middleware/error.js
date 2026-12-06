@@ -37,8 +37,10 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (status >= 500) console.error('[error]', err);
+  // In production, hide unexpected 5xx details (stack traces, database errors); messages we wrote ourselves are shown.
+  const hide = status >= 500 && env.isProd && !(err instanceof HttpError || err.expose === true);
   res.status(status).json({
-    message: status >= 500 && env.isProd ? 'Something went wrong on the server. Please try again.' : message,
+    message: hide ? 'Something went wrong on the server. Please try again.' : message,
     ...(details ? { details } : {}),
   });
 }

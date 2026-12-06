@@ -3,17 +3,28 @@ import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { HttpError } from './error.js';
 
-export const signToken = (user) =>
-  jwt.sign({ sub: user._id.toString(), role: user.role }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
+const JWT = { algorithm: 'HS256', issuer: 'navyug-api', audience: 'navyug-staff' };
+
+const notConfigured = () => new HttpError(503, 'Staff login is not set up on the server yet (JWT_SECRET). Contact the website administrator.');
+
+export function signToken(user) {
+  if (!env.jwtReady) throw notConfigured();
+  return jwt.sign({ sub: user._id.toString(), role: user.role, v: user.tokenVersion || 0 }, env.jwtSecret, { ...JWT, expiresIn: env.jwtExpiresIn });
+}
 
 async function userFromRequest(req) {
+  if (!env.jwtReady) return null;
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return null;
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+  if (!token || token.length > 1024) return null;
   try {
-    const payload = jwt.verify(token, env.jwtSecret);
+    // Pin the algorithm so a token signed with "none" or another key type is never accepted.
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: [JWT.algorithm], issuer: JWT.issuer, audience: JWT.audience });
+    if (typeof payload.sub !== 'string') return null;
     const user = await User.findById(payload.sub);
-    return user && user.active ? user : null;
+    // A changed password, role or disabled account ends every older session.
+    if (!user || !user.active || (user.tokenVersion || 0) !== payload.v) return null;
+    return user;
   } catch {
     return null;
   }
@@ -21,6 +32,7 @@ async function userFromRequest(req) {
 
 /** Requires a valid login. */
 export async function protect(req, _res, next) {
+  if (!env.jwtReady) return next(notConfigured());
   const user = await userFromRequest(req);
   if (!user) return next(new HttpError(401, 'Please log in to continue.'));
   req.user = user;

@@ -1,5 +1,7 @@
+import './plugins.js'; // must stay first: registers validation before models compile
 import mongoose from 'mongoose';
 import { slugify } from '../utils/slugify.js';
+import { RX } from '../utils/validators.js';
 
 const { Schema } = mongoose;
 const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model });
@@ -45,12 +47,15 @@ export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const scheduleSchema = new Schema(
   {
     day: { type: Number, min: 0, max: 6, required: true }, // 0 = Sunday
-    start: { type: String, required: true }, // "10:00"
-    end: { type: String, required: true }, // "14:00"
-    room: String,
+    start: { type: String, required: [true, 'Enter the start time.'], match: [RX.time, 'Use 24-hour time, e.g. 10:00.'] }, // "10:00"
+    end: { type: String, required: [true, 'Enter the end time.'], match: [RX.time, 'Use 24-hour time, e.g. 14:00.'] }, // "14:00"
+    room: { type: String, maxlength: 60 },
   },
   { _id: false }
 );
+scheduleSchema.path('end').validate(function (v) {
+  return !this.start || !v || v > this.start;
+}, 'The session must end after it starts.');
 
 const doctorSchema = withSlug(
   new Schema(
@@ -61,14 +66,14 @@ const doctorSchema = withSlug(
       designation: String,
       qualification: String,
       specialisation: String,
-      experience: { type: Number, default: 0 },
+      experience: { type: Number, default: 0, min: [0, 'Experience cannot be negative.'], max: [70, 'Enter experience in years.'] },
       languages: [String],
       about: String,
       expertise: [String],
       treatments: [ref('Treatment')],
-      consultationFee: Number,
+      consultationFee: { type: Number, min: [0, 'Fee cannot be negative.'], max: [100000, 'Check the fee.'] },
       schedule: [scheduleSchema],
-      slotMinutes: { type: Number, default: 15 },
+      slotMinutes: { type: Number, default: 15, min: [5, 'Slots must be at least 5 minutes.'], max: [120, 'Slots can be at most 120 minutes.'] },
       available: { type: Boolean, default: true },
       onLeave: { type: Boolean, default: false },
       leaveFrom: Date,

@@ -8,7 +8,7 @@ export const env = {
   isProd: process.env.NODE_ENV === 'production',
   mongoUri: process.env.MONGODB_URI,
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   clientUrls: list(process.env.CLIENT_URL || 'http://localhost:5173'),
   siteUrl: (process.env.SITE_URL || 'http://localhost:5173').replace(/\/$/, ''),
   admin: {
@@ -39,6 +39,9 @@ export const env = {
   },
 };
 
-if (env.isProd && env.jwtSecret === 'dev-only-secret-change-me') {
-  console.warn('[env] JWT_SECRET is not set — set a long random value before going live.');
+// In production a missing or short JWT_SECRET would let anyone forge an admin login,
+// so staff login is switched off until a strong one is set (the public site keeps working).
+env.jwtReady = !env.isProd || (env.jwtSecret !== 'dev-only-secret-change-me' && env.jwtSecret.length >= 32);
+if (!env.jwtReady) {
+  console.error('[env] JWT_SECRET is missing or shorter than 32 characters. Staff login is disabled until you set one (openssl rand -hex 32).');
 }
