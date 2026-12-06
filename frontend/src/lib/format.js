@@ -56,3 +56,31 @@ export function scheduleByDay(schedule = []) {
 }
 
 export const youtubeId = (url = '') => /(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(url)?.[1];
+
+/**
+ * Links typed in the admin panel are checked by the server, but check again
+ * when rendering: a javascript: or data: link must never reach an href.
+ * Returns the link if it is http(s), a site path, #anchor, tel: or mailto:, otherwise ''.
+ */
+export function safeHref(url) {
+  if (typeof url !== 'string') return '';
+  const v = url.trim();
+  if (!v) return '';
+  if (/^\/(?![/\\])/.test(v) || /^#[\w-]*$/.test(v) || /^(tel|mailto):/i.test(v)) return v;
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Map iframes may only load Google Maps. */
+export function safeEmbed(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && /(^|\.)google\.(com|co\.in)$/.test(u.hostname) && u.pathname.startsWith('/maps') ? u.href : '';
+  } catch {
+    return '';
+  }
+}

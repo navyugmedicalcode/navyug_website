@@ -7,6 +7,7 @@ import { img } from '../../lib/img.js';
 import { DAYS_FULL } from '../../lib/format.js';
 import { ICON_NAMES, DynIcon } from '../../lib/icons.jsx';
 import { Spinner } from '../../components/ui/States.jsx';
+import { isSafeUrl, maxLengthFor } from '../../lib/validate.js';
 
 /* ---------- path helpers for nested fields like "contact.phone" ---------- */
 export const getPath = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -31,9 +32,12 @@ export function ImageField({ value, onChange, folder = 'misc', accept = 'image/*
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const [urlMode, setUrlMode] = useState(false);
+  const badUrl = Boolean(value) && !isSafeUrl(value, 'image');
   const upload = async (file) => {
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) return toast.error('File is larger than 4 MB. Please compress it and try again.');
+    if (!/^(image\/(jpeg|png|webp|gif|svg\+xml|avif)|video\/mp4|application\/pdf)$/.test(file.type))
+      return toast.error('Choose a JPG, PNG, WebP, SVG, MP4 or PDF file.');
     const fd = new FormData();
     fd.append('file', file);
     setBusy(true);
@@ -51,7 +55,7 @@ export function ImageField({ value, onChange, folder = 'misc', accept = 'image/*
   return (
     <div className="flex items-start gap-4">
       <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-navy-200 bg-mist">
-        {value ? <img src={img(value, 200)} alt="" className="h-full w-full object-cover" /> : <ImagePlus className="h-6 w-6 text-navy-300" />}
+        {value && !badUrl ? <img src={img(value, 200)} alt="" className="h-full w-full object-cover" /> : <ImagePlus className="h-6 w-6 text-navy-300" />}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap gap-2">
@@ -67,7 +71,7 @@ export function ImageField({ value, onChange, folder = 'misc', accept = 'image/*
             </button>
           )}
         </div>
-        {urlMode && <input type="url" value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder="https://…" className="input" />}
+        {(urlMode || badUrl) && <input type="url" maxLength={2048} value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder="https://…" className={`input ${badUrl ? 'input-error' : ''}`} aria-invalid={badUrl || undefined} />}
         <p className="text-xs text-muted">JPG, PNG or WebP up to 4 MB. Images are optimised automatically.</p>
         <input ref={ref} type="file" accept={accept} hidden onChange={(e) => upload(e.target.files?.[0])} />
       </div>
@@ -101,7 +105,7 @@ export function ScheduleField({ value = [], onChange }) {
           </select>
           <input aria-label="Start time" type="time" value={r.start} onChange={(e) => update(i, 'start', e.target.value)} className="input w-[7.5rem] py-2" />
           <input aria-label="End time" type="time" value={r.end} onChange={(e) => update(i, 'end', e.target.value)} className="input w-[7.5rem] py-2" />
-          <input aria-label="Room" value={r.room || ''} onChange={(e) => update(i, 'room', e.target.value)} placeholder="Room / OPD no." className="input py-2" />
+          <input aria-label="Room" value={r.room || ''} onChange={(e) => update(i, 'room', e.target.value)} placeholder="Room / OPD no." maxLength={60} className="input py-2" />
           <button type="button" onClick={() => onChange(rows.filter((_, j) => j !== i))} className="grid h-9 w-9 place-items-center rounded-lg text-alert hover:bg-alert-soft" aria-label="Remove session">
             <Trash2 className="h-4 w-4" />
           </button>
@@ -191,14 +195,17 @@ function RefField({ field, value, onChange, multi }) {
 }
 
 /* ---------- Single control by type ---------- */
-export function FieldControl({ field: f, value, onChange }) {
+export function FieldControl({ field: f, value, onChange, invalid }) {
+  const max = maxLengthFor(f);
+  const cls = `input ${invalid ? 'input-error' : ''}`;
+  const aria = { 'aria-invalid': invalid || undefined, 'aria-label': f.label };
   switch (f.type) {
     case 'textarea':
-      return <textarea rows={f.rows || 3} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="input" placeholder={f.placeholder} />;
+      return <textarea {...aria} rows={f.rows || 3} maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={cls} placeholder={f.placeholder} />;
     case 'longtext':
-      return <textarea rows={f.rows || 8} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="input font-[inherit] leading-relaxed" placeholder={f.placeholder} />;
+      return <textarea {...aria} rows={f.rows || 8} maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={`${cls} font-[inherit] leading-relaxed`} placeholder={f.placeholder} />;
     case 'number':
-      return <input type="number" step={f.step || 'any'} min={f.min} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} className="input" placeholder={f.placeholder} />;
+      return <input {...aria} type="number" step={f.step || 'any'} min={f.min ?? 0} max={f.max} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} className={cls} placeholder={f.placeholder} />;
     case 'select':
       return (
         <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="input">
@@ -256,9 +263,13 @@ export function FieldControl({ field: f, value, onChange }) {
         </div>
       );
     case 'password':
-      return <input type="password" autoComplete="new-password" value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="input" placeholder={f.placeholder} />;
+      return <input {...aria} type="password" autoComplete="new-password" maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={cls} placeholder={f.placeholder} />;
+    case 'link':
+      return <input {...aria} type="text" inputMode="url" autoCapitalize="off" spellCheck={false} maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={cls} placeholder={f.placeholder} />;
+    case 'tel':
+      return <input {...aria} type="tel" inputMode="tel" maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={cls} placeholder={f.placeholder} />;
     default:
-      return <input type={f.type || 'text'} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className="input" placeholder={f.placeholder} />;
+      return <input {...aria} type={f.type || 'text'} maxLength={max} value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={cls} placeholder={f.placeholder} />;
   }
 }
 
@@ -283,7 +294,7 @@ export function FormFields({ fields, values, onChange, errors = {} }) {
               {f.label}
               {f.required && <span className="text-alert"> *</span>}
             </label>
-            <FieldControl field={f} value={getPath(values, f.name)} onChange={(v) => onChange(setPath(values, f.name, v))} />
+            <FieldControl field={f} value={getPath(values, f.name)} onChange={(v) => onChange(setPath(values, f.name, v))} invalid={Boolean(err)} />
             {f.help && !err && <p className="mt-1 text-xs text-muted">{f.help}</p>}
             {err && <p className="field-error">{err}</p>}
           </div>

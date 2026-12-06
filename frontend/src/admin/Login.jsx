@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import Seo from '../components/ui/Seo.jsx';
 import { Spinner } from '../components/ui/States.jsx';
 import { useAuth } from '../lib/auth.jsx';
+import { isEmail } from '../lib/validate.js';
 
 export default function Login() {
   const { login } = useAuth();
@@ -17,8 +18,10 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setBusy(true);
     setError('');
+    if (!isEmail(email.trim())) return setError('Enter the email address your admin gave you.');
+    if (!password) return setError('Enter your password.');
+    setBusy(true);
     try {
       const u = await login(email.trim(), password);
       toast.success(`Welcome, ${u.name.split(' ')[0]}`);
@@ -48,7 +51,7 @@ export default function Login() {
         </div>
       </div>
       <div className="flex items-center justify-center bg-white p-6 sm:p-12">
-        <form onSubmit={submit} className="w-full max-w-sm">
+        <form onSubmit={submit} noValidate className="w-full max-w-sm">
           <Link to="/" className="mb-10 flex items-center gap-3 lg:hidden">
             <img src="/logo-192.png" alt="" className="h-11 w-11" />
             <span className="font-display text-lg font-semibold text-navy-900">Navyug Medical Center</span>
@@ -66,15 +69,15 @@ export default function Login() {
           <label className="field-label mt-6" htmlFor="email">
             Email
           </label>
-          <input id="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
+          <input id="email" type="email" required maxLength={254} autoCapitalize="off" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
           <label className="field-label mt-4" htmlFor="password">
             Password
           </label>
-          <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="input" />
+          <input id="password" type="password" required maxLength={128} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="input" />
           <button type="submit" disabled={busy} className="btn-primary mt-6 w-full">
             {busy && <Spinner className="h-4 w-4" />} Sign in
           </button>
-          <p className="mt-6 text-sm text-muted">Forgot your password? Ask the hospital admin to set a new one from Staff accounts.</p>
+          <p className="mt-6 text-sm text-muted">Forgot your password? Ask the hospital admin to set a new one from Staff accounts. After 5 wrong passwords the account is locked for 15 minutes.</p>
         </form>
       </div>
     </div>

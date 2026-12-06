@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Mail, MapPin, Phone, Siren, Navigation } from 'lucide-react';
 import { useSite, fullAddress } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
-import { telHref } from '../../lib/format.js';
+import { safeHref, telHref } from '../../lib/format.js';
 import { SocialLinks } from '../ui/Social.jsx';
 import { Rays } from '../ui/PageHero.jsx';
 
@@ -106,10 +106,10 @@ export default function Footer() {
                 </a>
               </li>
             )}
-            {c.mapLink && (
+            {safeHref(c.mapLink) && (
               <li className="flex gap-3">
                 <Navigation className="mt-1 h-4 w-4 shrink-0 text-marigold" />
-                <a href={c.mapLink} target="_blank" rel="noreferrer" className="hover:text-white">
+                <a href={safeHref(c.mapLink)} target="_blank" rel="noopener noreferrer" className="hover:text-white">
                   {t('cta.directions')}
                 </a>
               </li>

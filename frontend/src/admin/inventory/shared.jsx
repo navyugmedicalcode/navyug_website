@@ -5,6 +5,7 @@ import Modal from '../../components/ui/Modal.jsx';
 import { Spinner } from '../../components/ui/States.jsx';
 import { api } from '../../lib/api.js';
 import { useFetch } from '../../lib/useFetch.js';
+import { stockLineProblem } from '../../lib/validate.js';
 
 /** Searchable medicine picker. */
 export function MedicinePicker({ value, onChange, autoFocus }) {
@@ -115,6 +116,8 @@ export function StockModal({ mode, medicine: initialMed, batch: initialBatch, op
   const submit = async (e) => {
     e.preventDefault();
     if (!med) return toast.error('Choose a medicine.');
+    const problem = mode === 'in' ? stockLineProblem(form) : Number(form.quantity) >= 1 ? '' : 'Quantity must be at least 1.';
+    if (problem) return toast.error(problem);
     setSaving(true);
     try {
       const res = await api(`/inventory/stock-${mode}`, { method: 'POST', body: { ...form, medicine: med._id } });
@@ -159,7 +162,7 @@ export function StockModal({ mode, medicine: initialMed, batch: initialBatch, op
           <>
             <div>
               <label className="field-label">Batch number *</label>
-              <input required value={form.batchNo || ''} onChange={set('batchNo')} className="input" />
+              <input required maxLength={50} value={form.batchNo || ''} onChange={set('batchNo')} className="input" />
             </div>
             <div>
               <label className="field-label">Quantity *</label>
@@ -224,11 +227,11 @@ export function StockModal({ mode, medicine: initialMed, batch: initialBatch, op
         </div>
         <div>
           <label className="field-label">Reference</label>
-          <input value={form.reference || ''} onChange={set('reference')} placeholder={mode === 'in' ? 'Invoice no.' : 'Patient / ward / bill no.'} className="input" />
+          <input maxLength={200} value={form.reference || ''} onChange={set('reference')} placeholder={mode === 'in' ? 'Invoice no.' : 'Patient / ward / bill no.'} className="input" />
         </div>
         <div className="sm:col-span-2">
           <label className="field-label">Note</label>
-          <input value={form.note || ''} onChange={set('note')} className="input" />
+          <input maxLength={500} value={form.note || ''} onChange={set('note')} className="input" />
         </div>
       </form>
     </Modal>

@@ -6,7 +6,7 @@ import { Skeleton, SkeletonGroup, Spinner } from '../ui/States.jsx';
 import { useSite } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { api } from '../../lib/api.js';
-import { DAYS_FULL, istToday, niceDate, telHref, time12, weekdayOf } from '../../lib/format.js';
+import { DAYS_FULL, istToday, niceDate, safeHref, telHref, time12, weekdayOf } from '../../lib/format.js';
 
 /* ---------------- Live clock in India time ---------------- */
 function useIstNow() {
@@ -273,8 +273,8 @@ export default function Hero({ banners = [], opd }) {
                 <Phone className="h-5 w-5" /> {t('cta.call')}
               </a>
             )}
-            {c.mapLink && (
-              <a href={c.mapLink} target="_blank" rel="noreferrer" className="btn-on-dark px-3 py-3 text-[0.95rem] sm:px-5 sm:py-3.5 sm:text-base">
+            {safeHref(c.mapLink) && (
+              <a href={safeHref(c.mapLink)} target="_blank" rel="noopener noreferrer" className="btn-on-dark px-3 py-3 text-[0.95rem] sm:px-5 sm:py-3.5 sm:text-base">
                 <Navigation className="h-5 w-5" /> {t('cta.directions')}
               </a>
             )}
@@ -289,13 +289,13 @@ export default function Hero({ banners = [], opd }) {
                   <button key={b._id} type="button" role="tab" aria-selected={i === idx % slides.length} aria-label={b.title} onClick={() => setIdx(i)} className={`h-1.5 rounded-full transition-all ${i === idx % slides.length ? 'w-8 bg-marigold' : 'w-3 bg-white/35 hover:bg-white/60'}`} />
                 ))}
               </div>
-              {current.ctaLink ? (
-                current.ctaLink.startsWith('/') ? (
+              {safeHref(current.ctaLink) ? (
+                safeHref(current.ctaLink).startsWith('/') ? (
                   <Link key={current._id} to={current.ctaLink} className="animate-fade truncate hover:text-white">
                     {current.title}
                   </Link>
                 ) : (
-                  <a key={current._id} href={current.ctaLink} className="animate-fade truncate hover:text-white">
+                  <a key={current._id} href={safeHref(current.ctaLink)} className="animate-fade truncate hover:text-white">
                     {current.title}
                   </a>
                 )

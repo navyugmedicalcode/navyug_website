@@ -12,7 +12,7 @@ import { useFetch } from '../lib/useFetch.js';
 import { useSite, fullAddress } from '../lib/site.jsx';
 import { useT } from '../lib/i18n.jsx';
 import { DynIcon } from '../lib/icons.jsx';
-import { niceDate, telHref } from '../lib/format.js';
+import { niceDate, safeEmbed, safeHref, telHref } from '../lib/format.js';
 
 function SectionHead({ title, intro, to, linkLabel }) {
   return (
@@ -440,8 +440,8 @@ function Visit({ settings }) {
             ))}
           </dl>
           <div className="mt-auto grid gap-2.5 pt-6 sm:flex sm:flex-wrap sm:gap-3 sm:pt-8">
-            {c.mapLink && (
-              <a href={c.mapLink} target="_blank" rel="noreferrer" className="btn-primary">
+            {safeHref(c.mapLink) && (
+              <a href={safeHref(c.mapLink)} target="_blank" rel="noopener noreferrer" className="btn-primary">
                 <Navigation className="h-4 w-4" /> {t('cta.directions')}
               </a>
             )}
@@ -453,7 +453,7 @@ function Visit({ settings }) {
           </div>
         </div>
         <div className="min-h-[16rem] overflow-hidden rounded-[var(--radius-panel)] border border-line bg-white sm:min-h-[22rem]">
-          {c.mapEmbedUrl ? <iframe title="Hospital location map" src={c.mapEmbedUrl} className="h-full min-h-[16rem] w-full sm:min-h-[22rem]" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div className="grid h-full place-items-center text-muted">Map will appear here</div>}
+          {safeEmbed(c.mapEmbedUrl) ? <iframe title="Hospital location map" src={safeEmbed(c.mapEmbedUrl)} className="h-full min-h-[16rem] w-full sm:min-h-[22rem]" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : <div className="grid h-full place-items-center text-muted">Map will appear here</div>}
         </div>
       </div>
     </section>

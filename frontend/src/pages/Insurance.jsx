@@ -7,7 +7,7 @@ import { AdminHint, ErrorState, Skeleton, SkeletonGroup } from '../components/ui
 import { AccreditationSeal, CoverageChecker, PartnerMark, validityLine } from '../components/insurance/Coverage.jsx';
 import { useFetch } from '../lib/useFetch.js';
 import { useSite } from '../lib/site.jsx';
-import { telHref, waHref } from '../lib/format.js';
+import { safeHref, telHref, waHref } from '../lib/format.js';
 
 const TABS = [
   { k: 'insurance', label: 'Insurance companies' },
@@ -86,7 +86,7 @@ function Directory({ items }) {
                 <li key={p._id} className="flex items-start gap-3 border-b border-line/70 py-3">
                   <PartnerMark partner={p} size="sm" />
                   <div className="min-w-0 flex-1 pt-1">
-                    <p className="font-semibold leading-snug text-navy-900">{p.website ? <a href={p.website} target="_blank" rel="noreferrer" className="hover:underline">{p.name}</a> : p.name}</p>
+                    <p className="font-semibold leading-snug text-navy-900">{safeHref(p.website) ? <a href={safeHref(p.website)} target="_blank" rel="noopener noreferrer" className="hover:underline">{p.name}</a> : p.name}</p>
                     {p.description && <p className="mt-0.5 text-sm text-muted">{p.description}</p>}
                     {p.cashless === false && (
                       <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-marigold-deep">

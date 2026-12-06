@@ -9,6 +9,7 @@ import { api } from '../../lib/api.js';
 import { inr, istToday } from '../../lib/format.js';
 import { PageTitle, Table, th, td } from '../components/ui.jsx';
 import { MedicinePicker, fmtDate } from './shared.jsx';
+import { stockLineProblem } from '../../lib/validate.js';
 
 const blankLine = () => ({ key: Math.random().toString(36).slice(2), medicine: null, batchNo: '', expiryDate: '', quantity: '', purchasePrice: '', mrp: '', gst: '' });
 
@@ -24,6 +25,14 @@ function NewPurchase({ open, onClose, onDone }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    const filled = lines.filter((l) => l.medicine);
+    if (!head.invoiceNo.trim()) return toast.error('Enter the invoice number.');
+    if (!filled.length) return toast.error('Add at least one medicine to the purchase.');
+    if (head.invoiceDate > istToday()) return toast.error('Invoice date cannot be in the future.');
+    for (const [i, l] of filled.entries()) {
+      const problem = stockLineProblem(l, `Line ${i + 1}: `);
+      if (problem) return toast.error(problem);
+    }
     setSaving(true);
     try {
       const body = { ...head, items: lines.filter((l) => l.medicine).map(({ key, medicine, ...l }) => ({ ...l, medicine: medicine._id })) };
@@ -75,7 +84,7 @@ function NewPurchase({ open, onClose, onDone }) {
           </div>
           <div>
             <label className="field-label">Invoice number *</label>
-            <input required value={head.invoiceNo} onChange={(e) => setHead({ ...head, invoiceNo: e.target.value })} className="input" />
+            <input required maxLength={60} value={head.invoiceNo} onChange={(e) => setHead({ ...head, invoiceNo: e.target.value })} className="input" />
           </div>
           <div>
             <label className="field-label">Invoice date</label>
@@ -94,7 +103,7 @@ function NewPurchase({ open, onClose, onDone }) {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-muted">Batch</label>
-                  <input required value={l.batchNo} onChange={(e) => upd(i, { batchNo: e.target.value })} className="input" />
+                  <input required maxLength={50} value={l.batchNo} onChange={(e) => upd(i, { batchNo: e.target.value })} className="input" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-muted">Expiry</label>
@@ -130,7 +139,7 @@ function NewPurchase({ open, onClose, onDone }) {
         </button>
         <div className="mt-5">
           <label className="field-label">Note</label>
-          <input value={head.note} onChange={(e) => setHead({ ...head, note: e.target.value })} className="input" />
+          <input maxLength={500} value={head.note} onChange={(e) => setHead({ ...head, note: e.target.value })} className="input" />
         </div>
       </form>
     </Modal>

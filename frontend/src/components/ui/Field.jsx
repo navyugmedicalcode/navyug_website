@@ -59,3 +59,19 @@ export function Select({ label, error, hint, required, className, options = [], 
     </Field>
   );
 }
+
+/**
+ * Spam trap: a field people never see or reach with the keyboard. Simple bots
+ * fill in every input, and the server quietly ignores any submission where
+ * this has a value.
+ */
+export function Honeypot({ value, onChange }) {
+  return (
+    <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+      <label>
+        Leave this empty
+        <input type="text" name="confirm_url" tabIndex={-1} autoComplete="off" value={value} onChange={onChange} />
+      </label>
+    </div>
+  );
+}

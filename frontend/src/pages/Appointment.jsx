@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import PageHero from '../components/ui/PageHero.jsx';
 import Seo from '../components/ui/Seo.jsx';
 import Img from '../components/ui/Img.jsx';
-import { Input, Select, Textarea } from '../components/ui/Field.jsx';
+import { Honeypot, Input, Select, Textarea } from '../components/ui/Field.jsx';
+import { RX, isEmail, isMobile } from '../lib/validate.js';
 import { Empty, Skeleton, SkeletonGroup, Spinner } from '../components/ui/States.jsx';
 import { useFetch } from '../lib/useFetch.js';
 import { useSite } from '../lib/site.jsx';
@@ -253,7 +254,7 @@ export default function Appointment() {
   const [slot, setSlot] = useState('');
   const [slots, setSlots] = useState(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
-  const [form, setForm] = useState({ patientName: '', phone: '', email: '', age: '', gender: '', message: '' });
+  const [form, setForm] = useState({ patientName: '', phone: '', email: '', age: '', gender: '', message: '', confirm_url: '' });
   const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(null);
@@ -316,9 +317,13 @@ export default function Appointment() {
   const submit = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (form.patientName.trim().length < 2) errs.patientName = 'Enter the patient’s full name.';
-    if (!/^(\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}$/.test(form.phone.trim())) errs.phone = 'Enter a 10-digit mobile number, e.g. 98765 43210.';
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Check the email address, or leave it blank.';
+    const name = form.patientName.trim();
+    if (name.length < 2) errs.patientName = 'Enter the patient’s full name.';
+    else if (!RX.personName.test(name)) errs.patientName = 'Use letters, spaces and dots only.';
+    if (!isMobile(form.phone)) errs.phone = 'Enter a 10-digit mobile number, e.g. 98765 43210.';
+    if (form.email.trim() && !isEmail(form.email.trim())) errs.email = 'Check the email address, or leave it blank.';
+    if (form.age !== '' && (!Number.isInteger(Number(form.age)) || Number(form.age) < 0 || Number(form.age) > 120)) errs.age = 'Enter age in years (0–120).';
+    if ((form.message.match(/(https?:\/\/|www\.)/gi) || []).length > 1) errs.message = 'Please remove the web links from your message.';
     setErrors(errs);
     if (Object.keys(errs).length) {
       // Take the patient to the first field that needs fixing.
@@ -561,14 +566,15 @@ export default function Appointment() {
             )}
 
             {step === 2 && (
-              <form onSubmit={submit} noValidate>
+              <form onSubmit={submit} noValidate className="relative">
+                <Honeypot value={form.confirm_url} onChange={setF('confirm_url')} />
                 <h2 className="text-2xl">Patient details</h2>
                 <p className="mt-1 text-muted">We use these only to confirm this appointment.</p>
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <Input label="Patient’s full name" required value={form.patientName} onChange={setF('patientName')} error={errors.patientName} autoComplete="name" />
-                  <Input label="Mobile number" required type="tel" inputMode="tel" value={form.phone} onChange={setF('phone')} error={errors.phone} autoComplete="tel" placeholder="98765 43210" hint="We call this number to confirm" />
+                  <Input label="Patient’s full name" required maxLength={100} value={form.patientName} onChange={setF('patientName')} error={errors.patientName} autoComplete="name" />
+                  <Input label="Mobile number" required type="tel" inputMode="tel" maxLength={16} value={form.phone} onChange={setF('phone')} error={errors.phone} autoComplete="tel" placeholder="98765 43210" hint="We call this number to confirm" />
                   <div className="grid grid-cols-2 gap-4">
-                    <Input label="Age" type="number" inputMode="numeric" min="0" max="120" value={form.age} onChange={setF('age')} />
+                    <Input label="Age" type="number" inputMode="numeric" min="0" max="120" step="1" value={form.age} onChange={setF('age')} error={errors.age} />
                     <Select
                       label="Gender"
                       value={form.gender}
@@ -581,8 +587,8 @@ export default function Appointment() {
                       ]}
                     />
                   </div>
-                  <Input label="Email" type="email" value={form.email} onChange={setF('email')} error={errors.email} hint="Optional, for a copy of the request" autoComplete="email" />
-                  <Textarea className="sm:col-span-2" label="Reason for visit" rows={3} value={form.message} onChange={setF('message')} placeholder="For example: fever for three days, follow-up after surgery (optional)" />
+                  <Input label="Email" type="email" maxLength={120} value={form.email} onChange={setF('email')} error={errors.email} hint="Optional, for a copy of the request" autoComplete="email" />
+                  <Textarea className="sm:col-span-2" label="Reason for visit" rows={3} maxLength={1000} value={form.message} onChange={setF('message')} error={errors.message} placeholder="For example: fever for three days, follow-up after surgery (optional)" />
                 </div>
                 <p className="mt-5 text-sm text-muted">
                   By requesting an appointment you agree to be contacted about it. Read our{' '}

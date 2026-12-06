@@ -7,7 +7,8 @@ import { Empty, ErrorState, Spinner, TableSkeleton } from '../../components/ui/S
 import { useFetch } from '../../lib/useFetch.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { api } from '../../lib/api.js';
-import { FormFields } from './Form.jsx';
+import { FormFields, getPath } from './Form.jsx';
+import { validateFields } from '../../lib/validate.js';
 import { ConfirmDelete, PageTitle, Pagination, Table, th, td } from './ui.jsx';
 
 /**
@@ -60,6 +61,13 @@ export default function ResourcePage({ config }) {
 
   const save = async (e) => {
     e.preventDefault();
+    const formFields = typeof fields === 'function' ? fields(editing) : fields;
+    const problems = validateFields(formFields, values, getPath);
+    if (Object.keys(problems).length) {
+      setErrors(problems);
+      toast.error(`Please fix ${Object.keys(problems).length === 1 ? 'the highlighted field' : `${Object.keys(problems).length} highlighted fields`}.`);
+      return;
+    }
     setSaving(true);
     setErrors({});
     try {
