@@ -3,13 +3,14 @@ import mongoose from 'mongoose';
 import ExcelJS from 'exceljs';
 import { protect, allow, ROLE } from '../middleware/auth.js';
 import { HttpError } from '../middleware/error.js';
-import { q, uploadSheet } from '../middleware/security.js';
+import { q, uploadSheet, isZipOrCsv } from '../middleware/security.js';
 import { Medicine, Batch, StockMovement, Supplier, Purchase, MEDICINE_FORMS, MOVEMENT_REASONS } from '../models/inventory.js';
 import { Settings } from '../models/Settings.js';
 import { crudRouter } from '../utils/crud.js';
 import { logActivity } from '../utils/activity.js';
 import { escapeRegex } from '../utils/slugify.js';
 import { sendReport } from '../utils/reports.js';
+import { complianceGaps, missingPriceFilter, priceListTable } from '../utils/pharmacy.js';
 
 const router = Router();
 router.use(protect);
@@ -21,6 +22,43 @@ const date = (v) => {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? undefined : d;
 };
+
+/** Optional free text from a form: string or number, trimmed, length-limited. */
+function text(v, max, label) {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v !== 'string' && typeof v !== 'number') throw new HttpError(400, `${label} is not valid.`);
+  const s = String(v).trim();
+  if (s.length > max) throw new HttpError(400, `${label} must be under ${max} characters.`);
+  return s;
+}
+function amount(v, label, max = 1e7) {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max) throw new HttpError(400, `${label} must be a number from 0 to ${max.toLocaleString('en-IN')}.`);
+  return n;
+}
+
+/**
+ * Check one stock-in line completely before any stock is changed, so a bad
+ * line never leaves half an invoice saved.
+ */
+function checkStockLine(it, prefix = '') {
+  const batchNo = text(it.batchNo, 50, `${prefix}Batch number`);
+  if (!batchNo) throw new HttpError(400, `${prefix}Batch number is required.`);
+  const qty = Math.floor(num(it.quantity));
+  if (qty < 1) throw new HttpError(400, `${prefix}Quantity must be at least 1.`);
+  if (qty > 1_000_000) throw new HttpError(400, `${prefix}Quantity is too large. Check the number.`);
+  const exp = date(it.expiryDate);
+  if (!exp) throw new HttpError(400, `${prefix}Expiry date is required.`);
+  if (exp.getUTCFullYear() > 2100) throw new HttpError(400, `${prefix}Check the expiry date.`);
+  const mfg = date(it.mfgDate);
+  if (mfg && mfg > new Date()) throw new HttpError(400, `${prefix}Manufacturing date cannot be in the future.`);
+  if (mfg && mfg >= exp) throw new HttpError(400, `${prefix}Expiry date must be after the manufacturing date.`);
+  amount(it.purchasePrice, `${prefix}Purchase price`);
+  amount(it.mrp, `${prefix}MRP`);
+  amount(it.gst, `${prefix}GST %`, 100);
+  return { batchNo, qty, exp, mfg };
+}
 
 /** Recalculate a medicine's cached total from its batches. */
 async function refreshTotal(medicineId) {
@@ -35,13 +73,12 @@ async function refreshTotal(medicineId) {
 
 /** Add stock to a batch (creates the batch if new). */
 async function stockIn(req, { medicine, batchNo, mfgDate, expiryDate, quantity, purchasePrice, mrp, supplier, reason = 'purchase', reference, note, purchase }) {
+  if (!mongoose.isValidObjectId(medicine)) throw new HttpError(400, 'Choose a medicine.');
+  const { qty, exp } = checkStockLine({ batchNo, mfgDate, expiryDate, quantity, purchasePrice, mrp });
+  reference = text(reference, 200, 'Reference');
+  note = text(note, 500, 'Note');
   const med = await Medicine.findById(medicine);
   if (!med) throw new HttpError(404, 'Medicine not found.');
-  const qty = Math.floor(num(quantity));
-  if (qty < 1) throw new HttpError(400, 'Quantity must be at least 1.');
-  if (!batchNo) throw new HttpError(400, 'Batch number is required.');
-  const exp = date(expiryDate);
-  if (!exp) throw new HttpError(400, 'Expiry date is required.');
 
   const batch = await Batch.findOneAndUpdate(
     { medicine: med._id, batchNo: String(batchNo).trim() },
@@ -57,6 +94,15 @@ async function stockIn(req, { medicine, batchNo, mfgDate, expiryDate, quantity, 
     },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
+  // The website publishes the latest purchase price and MRP (FSDA UP order), so a new purchase updates them.
+  const priceUpdate = {};
+  if (purchasePrice !== undefined && purchasePrice !== '' && num(purchasePrice) > 0 && num(purchasePrice) !== med.purchasePrice) priceUpdate.purchasePrice = num(purchasePrice);
+  if (mrp !== undefined && mrp !== '' && num(mrp) > 0 && num(mrp) !== med.mrp) priceUpdate.mrp = num(mrp);
+  if (Object.keys(priceUpdate).length) {
+    // A sale price above the new MRP would break DPCO 2013, so drop it back to the MRP.
+    if (priceUpdate.mrp && med.salePrice != null && med.salePrice > priceUpdate.mrp) priceUpdate.salePrice = priceUpdate.mrp;
+    await Medicine.updateOne({ _id: med._id }, { ...priceUpdate, pricesUpdatedAt: new Date() });
+  }
   const balance = await refreshTotal(med._id);
   await StockMovement.create({
     medicine: med._id,
@@ -78,6 +124,11 @@ async function stockIn(req, { medicine, batchNo, mfgDate, expiryDate, quantity, 
 
 /** Remove stock — from a given batch, or first-expiry-first-out across batches. */
 async function stockOut(req, { medicine, batch: batchId, quantity, reason = 'issue', reference, note }) {
+  if (!mongoose.isValidObjectId(medicine)) throw new HttpError(400, 'Choose a medicine.');
+  if (batchId && !mongoose.isValidObjectId(batchId)) throw new HttpError(400, 'Choose a valid batch.');
+  reference = text(reference, 200, 'Reference');
+  note = text(note, 500, 'Note');
+  if (num(quantity) > 1_000_000) throw new HttpError(400, 'Quantity is too large. Check the number.');
   const med = await Medicine.findById(medicine);
   if (!med) throw new HttpError(404, 'Medicine not found.');
   let qty = Math.floor(num(quantity));
@@ -145,6 +196,7 @@ const COLUMNS = [
   ['packSize', 'Pack Size'],
   ['mrp', 'MRP'],
   ['purchasePrice', 'Purchase Price'],
+  ['salePrice', 'Sale Price'],
   ['gst', 'GST %'],
   ['reorderLevel', 'Reorder Level'],
   ['rackLocation', 'Rack'],
@@ -162,11 +214,12 @@ router.get('/medicines/template', allow(...ROLE.INVENTORY), async (_req, res) =>
   ws.columns = COLUMNS.map(([key, header]) => ({ header, key, width: Math.max(14, header.length + 2) }));
   ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16226B' } };
-  ws.addRow({ name: 'Paracetamol 650', genericName: 'Paracetamol', brand: 'Dolo', manufacturer: 'Micro Labs', category: 'Analgesic', form: 'Tablet', strength: '650 mg', hsn: '30049099', unit: 'Strip', packSize: '15 tablets', mrp: 33.6, purchasePrice: 24, gst: 12, reorderLevel: 50, rackLocation: 'A1', image: '', prescriptionRequired: 'No', batchNo: 'DL2401', mfgDate: '2026-01-10', expiryDate: '2028-12-31', openingStock: 200 });
+  ws.addRow({ name: 'Paracetamol 650', genericName: 'Paracetamol', brand: 'Dolo', manufacturer: 'Micro Labs', category: 'Analgesic', form: 'Tablet', strength: '650 mg', hsn: '30049099', unit: 'Strip', packSize: '15 tablets', mrp: 33.6, purchasePrice: 24, salePrice: 30.24, gst: 12, reorderLevel: 50, rackLocation: 'A1', image: '', prescriptionRequired: 'No', batchNo: 'DL2401', mfgDate: '2026-01-10', expiryDate: '2028-12-31', openingStock: 200 });
   const help = wb.addWorksheet('Help');
   help.addRow(['Allowed forms:', MEDICINE_FORMS.join(', ')]);
   help.addRow(['Matching:', 'Rows with the same Name + Strength + Brand update the existing medicine instead of creating a new one.']);
   help.addRow(['Opening stock:', 'Fill Batch No, Expiry Date and Opening Stock Qty to add stock in the same upload.']);
+  help.addRow(['Prices:', 'Purchase Price and Sale Price are per stock unit and are published on the website (FSDA UP order, 1 Oct 2026). Leave Sale Price empty to sell at MRP. Sale Price cannot be above MRP.']);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="medicine-upload-template.xlsx"');
   await wb.xlsx.write(res);
@@ -182,6 +235,7 @@ const cellValue = (c) => {
 
 router.post('/medicines/bulk', allow(...ROLE.INVENTORY), uploadSheet.single('file'), async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Choose an Excel file to upload.');
+  if (!isZipOrCsv(req.file)) throw new HttpError(400, 'This is not a real Excel (.xlsx) or CSV file. Download the template and fill that in.');
   const wb = new ExcelJS.Workbook();
   if (/\.csv$/i.test(req.file.originalname) || /csv/.test(req.file.mimetype)) {
     const { Readable } = await import('node:stream');
@@ -229,6 +283,7 @@ router.post('/medicines/bulk', allow(...ROLE.INVENTORY), uploadSheet.single('fil
         packSize: String(r.packSize || '').trim(),
         mrp: num(r.mrp),
         purchasePrice: num(r.purchasePrice),
+        ...(r.salePrice !== undefined && r.salePrice !== '' ? { salePrice: num(r.salePrice) } : {}),
         gst: num(r.gst, 12),
         reorderLevel: num(r.reorderLevel, 20),
         rackLocation: String(r.rackLocation || '').trim(),
@@ -361,17 +416,20 @@ router.get('/purchases/:id', async (req, res) => {
 });
 
 router.post('/purchases', allow(...ROLE.INVENTORY), async (req, res) => {
-  const { supplier, invoiceNo, invoiceDate, items = [], note } = req.body || {};
+  const { supplier, invoiceDate, items = [] } = req.body || {};
+  const invoiceNo = text(req.body?.invoiceNo, 60, 'Invoice number');
+  const note = text(req.body?.note, 500, 'Note');
   if (!invoiceNo) throw new HttpError(400, 'Invoice number is required.');
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Add at least one medicine to the purchase.');
+  if (items.length > 200) throw new HttpError(400, 'Add at most 200 lines to one purchase.');
+  if (invoiceDate && (!date(invoiceDate) || date(invoiceDate) > new Date(Date.now() + 864e5))) throw new HttpError(400, 'Invoice date cannot be in the future.');
   const sup = supplier && mongoose.isValidObjectId(supplier) ? await Supplier.findById(supplier) : null;
 
   // Validate every line before touching stock.
   for (const [i, it] of items.entries()) {
+    if (!it || typeof it !== 'object') throw new HttpError(400, `Line ${i + 1}: is empty.`);
     if (!it.medicine || !mongoose.isValidObjectId(it.medicine)) throw new HttpError(400, `Line ${i + 1}: choose a medicine.`);
-    if (!it.batchNo) throw new HttpError(400, `Line ${i + 1}: batch number is required.`);
-    if (!date(it.expiryDate)) throw new HttpError(400, `Line ${i + 1}: expiry date is required.`);
-    if (num(it.quantity) < 1) throw new HttpError(400, `Line ${i + 1}: quantity must be at least 1.`);
+    checkStockLine(it, `Line ${i + 1}: `);
   }
 
   const purchase = new Purchase({ supplier: sup?._id, supplierName: sup?.name, invoiceNo, invoiceDate: date(invoiceDate) || new Date(), note, user: req.user._id, userName: req.user.name, items: [] });
@@ -391,6 +449,21 @@ router.post('/purchases', allow(...ROLE.INVENTORY), async (req, res) => {
   await purchase.save();
   logActivity(req, 'purchase', 'Purchase', purchase._id, `Purchase ${invoiceNo} from ${sup?.name || 'supplier'}: ${items.length} items, ₹${purchase.total}`);
   res.status(201).json(purchase);
+});
+
+/* -------- FSDA disclosure status and weekly confirmation -------- */
+router.get('/compliance', async (_req, res) => {
+  const settings = await Settings.get();
+  const [medicines, missingPrices] = await Promise.all([Medicine.countDocuments({ active: true }), Medicine.countDocuments(missingPriceFilter)]);
+  res.json({ ...complianceGaps(settings, { medicines, missingPrices }), reviewedAt: settings.pharmacy?.reviewedAt || null, medicines, missingPrices });
+});
+
+router.post('/compliance/reviewed', allow(...ROLE.INVENTORY), async (req, res) => {
+  const settings = await Settings.get();
+  settings.set('pharmacy.reviewedAt', new Date());
+  await settings.save();
+  logActivity(req, 'update', 'Settings', settings._id, 'Confirmed published medicine prices and stock are up to date');
+  res.json({ reviewedAt: settings.pharmacy.reviewedAt });
 });
 
 /* -------- Alerts -------- */
@@ -438,8 +511,11 @@ router.get('/reports/:type', async (req, res) => {
     const purchases = await Purchase.find(range ? { invoiceDate: range } : {}).sort('-invoiceDate').lean();
     columns = [['Date', 12], ['Invoice', 14], ['Supplier', 22], ['Items', 8], ['Subtotal (₹)', 12], ['GST (₹)', 10], ['Total (₹)', 12], ['Entered by', 14]];
     rows = purchases.map((p) => [fmtDate(p.invoiceDate), p.invoiceNo, p.supplierName, p.items.length, p.subtotal, p.gstAmount, p.total, p.userName]);
+  } else if (type === 'price-list') {
+    title = 'Medicine price list (FSDA UP order, 1 Oct 2026)';
+    ({ columns, rows } = priceListTable(await Medicine.find({ active: true }).sort('name').lean()));
   } else {
-    throw new HttpError(404, 'Unknown report. Use stock, movement, expiry or purchase.');
+    throw new HttpError(404, 'Unknown report. Use stock, movement, expiry, purchase or price-list.');
   }
 
   const subtitle = [settings.hospitalName, from || to ? `${fmtDate(from) || '…'} to ${fmtDate(to) || 'today'}` : null, `Generated ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`].filter(Boolean).join('   |   ');

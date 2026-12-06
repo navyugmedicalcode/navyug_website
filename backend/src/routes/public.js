@@ -21,6 +21,9 @@ import { istDate, istTime, weekday, isDateStr, buildSlots } from '../utils/dates
 import { escapeRegex } from '../utils/slugify.js';
 import { notifyHospital, sendMail, tableEmail } from '../config/mailer.js';
 import { env } from '../config/env.js';
+import { RX, isEmail, isMobile, normaliseMobile } from '../utils/validators.js';
+import { FSDA_ORDER, disclosureRow, lastUpdated, pharmacyInfo, priceListTable } from '../utils/pharmacy.js';
+import { sendReport } from '../utils/reports.js';
 
 const router = Router();
 
@@ -105,7 +108,7 @@ router.get('/announcements', async (_req, res) => {
 
 /* Site-wide search: doctors, departments, treatments */
 router.get('/search', async (req, res) => {
-  const term = q(req, 'q');
+  const term = q(req, 'q', 80);
   if (term.length < 2) return res.json({ doctors: [], departments: [], treatments: [] });
   const rx = { $regex: escapeRegex(term), $options: 'i' };
   const [doctors, departments, treatments] = await Promise.all([
@@ -193,26 +196,40 @@ async function slotsFor(doctor, date) {
 }
 
 /* Book an appointment */
-const phoneOk = (p) => /^[6-9]\d{9}$/.test(String(p || '').replace(/[\s-]/g, '').replace(/^(\+91|91|0)/, ''));
-const emailOk = (e) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const emailOk = (e) => !e || isEmail(e);
+const nameOk = (n) => RX.personName.test(n);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const ENQUIRY_SUBJECTS = ['Appointment', 'Health check-up packages', 'Reports', 'Insurance / cashless', 'Billing', 'Feedback', 'Other'];
+const LINKS = /(https?:\/\/|www\.)/gi;
+
+/**
+ * Hidden "confirm_url" field: people never see it, simple bots fill every field.
+ * When it is filled we answer as if it worked but save nothing.
+ */
+const isBot = (b) => typeof b?.confirm_url === 'string' && b.confirm_url.trim() !== '';
 
 router.post('/appointments', formLimiter, async (req, res) => {
   const b = req.body || {};
+  if (isBot(b)) return res.status(201).json({ refNo: `NMC-${Date.now().toString(36).toUpperCase()}`, date: str(b.date, 10), slot: str(b.slot, 5) });
+  const ageRaw = b.age === '' || b.age === null || b.age === undefined ? undefined : Number(b.age);
   const data = {
-    patientName: str(b.patientName, 100),
+    patientName: str(b.patientName, 100).replace(/\s+/g, ' '),
     phone: str(b.phone, 20),
-    email: str(b.email, 120),
-    age: Number(b.age) || undefined,
+    email: str(b.email, 120).toLowerCase(),
+    age: ageRaw,
     gender: ['male', 'female', 'other'].includes(b.gender) ? b.gender : '',
-    date: str(b.date, 10),
-    slot: str(b.slot, 5),
+    date: str(b.date, 20),
+    slot: str(b.slot, 20), // checked against HH:MM below, never silently cut down
     message: str(b.message, 1000),
   };
   const errors = {};
   if (data.patientName.length < 2) errors.patientName = 'Enter the patient name.';
-  if (!phoneOk(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
+  else if (!nameOk(data.patientName)) errors.patientName = 'Use letters, spaces and dots only.';
+  if (!isMobile(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
   if (!emailOk(data.email)) errors.email = 'Enter a valid email or leave it blank.';
+  if (data.age !== undefined && (!Number.isInteger(data.age) || data.age < 0 || data.age > 120)) errors.age = 'Enter age in years (0–120).';
+  if (data.slot && !RX.time.test(data.slot)) errors.slot = 'Choose a time slot from the list.';
+  if ((data.message.match(LINKS) || []).length > 1) errors.message = 'Please remove the web links from your message.';
   const today = istDate();
   const max = istDate(new Date(Date.now() + 60 * 864e5));
   if (!isDateStr(data.date) || data.date < today || data.date > max) errors.date = 'Choose a date within the next 60 days.';
@@ -231,6 +248,17 @@ router.post('/appointments', formLimiter, async (req, res) => {
     else if (!slots.find((s) => s.time === data.slot && s.available)) errors.slot = 'That slot was just taken. Please choose another.';
   }
   if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted fields.', errors);
+
+  // Stop the same number flooding the front desk: one open request per day, five upcoming in total.
+  const mobile = normaliseMobile(data.phone);
+  data.phone = mobile; // saved as 10 digits so repeat requests are easy to spot
+  const phoneMatch = { phone: { $regex: `${mobile.slice(-10)}$` }, status: { $in: ['pending', 'confirmed'] } };
+  const [sameDay, upcoming] = await Promise.all([
+    Appointment.countDocuments({ ...phoneMatch, date: data.date, ...(doctor ? { doctor: doctor._id } : { department: department?._id }) }),
+    Appointment.countDocuments({ ...phoneMatch, date: { $gte: today } }),
+  ]);
+  if (sameDay) throw new HttpError(409, 'We already have a request from this mobile number for that day. Our front desk will call you to confirm.');
+  if (upcoming >= 5) throw new HttpError(429, 'This mobile number already has several upcoming requests. Please call the front desk to book more.');
 
   const appt = await Appointment.create({ ...data, doctor: doctor?._id, department: department?._id });
   const rows = [
@@ -258,53 +286,76 @@ router.post('/appointments', formLimiter, async (req, res) => {
 /* Contact enquiry */
 router.post('/enquiries', formLimiter, async (req, res) => {
   const b = req.body || {};
-  const data = { name: str(b.name, 100), phone: str(b.phone, 20), email: str(b.email, 120), subject: str(b.subject, 150), message: str(b.message, 2000) };
+  if (isBot(b)) return res.status(201).json({ ok: true });
+  const data = { name: str(b.name, 100).replace(/\s+/g, ' '), phone: str(b.phone, 20), email: str(b.email, 120).toLowerCase(), subject: str(b.subject, 150), message: str(b.message, 2000) };
   const errors = {};
   if (data.name.length < 2) errors.name = 'Enter your name.';
+  else if (!nameOk(data.name)) errors.name = 'Use letters, spaces and dots only.';
   if (!data.phone && !data.email) errors.phone = 'Give a phone number or email so we can reply.';
-  if (data.phone && !phoneOk(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
+  if (data.phone && !isMobile(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
   if (!emailOk(data.email)) errors.email = 'Enter a valid email.';
+  if (data.subject && !ENQUIRY_SUBJECTS.includes(data.subject)) data.subject = 'Other';
   if (data.message.length < 5) errors.message = 'Write a short message.';
+  else if ((data.message.match(LINKS) || []).length > 2) errors.message = 'Please remove the web links from your message.';
   if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted fields.', errors);
   const enq = await Enquiry.create(data);
   notifyHospital(`Website enquiry: ${data.subject || data.name}`, tableEmail('New website enquiry', Object.entries(data)), data.email || undefined);
   res.status(201).json({ ok: true, id: enq._id });
 });
 
-/* Public medicine catalogue (respects hospital visibility settings) */
+/*
+ * Hospital pharmacy disclosure (FSDA UP order, 1 October 2026).
+ * Every active medicine is listed with brand, generic name, manufacturer,
+ * purchase price, sale price, MRP and stock. Public, no login.
+ */
+const SORTS = { name: 'name', generic: 'genericName name', manufacturer: 'manufacturer name' };
+
 router.get('/medicines', async (req, res) => {
   const settings = await Settings.get();
-  const vis = settings.medicine || {};
-  if (!vis.showPublicCatalogue) return res.json({ enabled: false, items: [], categories: [] });
-  const filter = { active: true, showOnWebsite: true };
-  const term = q(req, 'q');
+  const filter = { active: true };
+  const term = q(req, 'q', 80);
   if (term) {
     const rx = { $regex: escapeRegex(term), $options: 'i' };
     filter.$or = [{ name: rx }, { genericName: rx }, { brand: rx }, { manufacturer: rx }];
   }
-  if (q(req, 'category')) filter.category = q(req, 'category');
-  if (q(req, 'form')) filter.form = q(req, 'form');
-  const page = Math.max(1, parseInt(q(req, 'page'), 10) || 1);
-  const limit = 30;
-  const [docs, total, categories] = await Promise.all([
-    Medicine.find(filter).sort('name').skip((page - 1) * limit).limit(limit).lean(),
+  if (q(req, 'category', 80)) filter.category = q(req, 'category', 80);
+  if (q(req, 'form', 40)) filter.form = q(req, 'form', 40);
+  const page = Math.max(1, Math.min(1000, parseInt(q(req, 'page'), 10) || 1));
+  const limit = 50;
+  const [docs, total, categories, updated] = await Promise.all([
+    Medicine.find(filter).sort(SORTS[q(req, 'sort')] || 'name').skip((page - 1) * limit).limit(limit).lean(),
     Medicine.countDocuments(filter),
-    Medicine.distinct('category', { active: true, showOnWebsite: true }),
+    Medicine.distinct('category', { active: true }),
+    lastUpdated(settings),
   ]);
-  const items = docs.map((m) => ({
-    _id: m._id,
-    name: m.name,
-    genericName: m.genericName,
-    category: m.category,
-    form: m.form,
-    strength: m.strength,
-    manufacturer: m.manufacturer,
-    image: m.image,
-    prescriptionRequired: m.prescriptionRequired,
-    ...(vis.showPrice ? { mrp: m.mrp, unit: m.unit } : {}),
-    ...(vis.showStock ? { availability: m.totalStock <= 0 ? 'out' : m.totalStock <= m.reorderLevel ? 'low' : 'in' } : {}),
-  }));
-  res.json({ enabled: true, showPrice: vis.showPrice, showStock: vis.showStock, items, total, page, pages: Math.ceil(total / limit) || 1, categories: categories.sort() });
+  res.json({
+    enabled: true,
+    order: FSDA_ORDER,
+    pharmacy: pharmacyInfo(settings),
+    lastUpdated: updated,
+    items: docs.map(disclosureRow),
+    total,
+    page,
+    pages: Math.ceil(total / limit) || 1,
+    categories: categories.filter(Boolean).sort(),
+  });
+});
+
+/* The same list as a printable PDF or Excel file (for the counter display and inspections). */
+router.get('/medicines/price-list', async (req, res) => {
+  const format = q(req, 'format') === 'xlsx' ? 'xlsx' : 'pdf';
+  const settings = await Settings.get();
+  const info = pharmacyInfo(settings);
+  const [meds, updated] = await Promise.all([Medicine.find({ active: true }).sort('name').limit(5000).lean(), lastUpdated(settings)]);
+  const { columns, rows } = priceListTable(meds);
+  const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+  const subtitle = [
+    info.name,
+    info.licences.length ? `Drug licence: ${info.licences.map((l) => [l.form, l.number].filter(Boolean).join(' ')).join(', ')}` : null,
+    info.pharmacists.length ? `Pharmacist: ${info.pharmacists.map((x) => [x.name, x.registrationNo && `Reg. ${x.registrationNo}`].filter(Boolean).join(', ')).join('; ')}` : null,
+    `Updated ${fmt(updated)}`,
+  ].filter(Boolean).join('   |   ');
+  await sendReport(res, format, { title: 'Medicine price list (FSDA Uttar Pradesh order dated 1 Oct 2026)', subtitle, columns, rows, filename: `medicine-price-list-${istDate()}` });
 });
 
 /* FAQ grouped */

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { protect, allow, ROLE } from '../middleware/auth.js';
 import { HttpError } from '../middleware/error.js';
-import { q, uploadImage } from '../middleware/security.js';
+import { q, uploadImage, checkUploadedFile } from '../middleware/security.js';
 import { Settings } from '../models/Settings.js';
-import { User, ROLES } from '../models/User.js';
+import { User, ROLES, USER_SYSTEM_FIELDS } from '../models/User.js';
 import { Doctor, Department } from '../models/content.js';
 import { Appointment, Enquiry, ActivityLog } from '../models/requests.js';
 import { Medicine, Batch } from '../models/inventory.js';
@@ -11,6 +11,7 @@ import { uploadBuffer, cloudinaryReady } from '../config/cloudinary.js';
 import { logActivity } from '../utils/activity.js';
 import { crudRouter } from '../utils/crud.js';
 import { istDate } from '../utils/dates.js';
+import { complianceGaps, missingPriceFilter } from '../utils/pharmacy.js';
 
 const router = Router();
 router.use(protect);
@@ -39,6 +40,7 @@ router.get('/dashboard', async (req, res) => {
     recentAppointments,
     perDay,
     stockValue,
+    missingPrices,
   ] = await Promise.all([
     Appointment.countDocuments({ date: today, status: { $ne: 'cancelled' } }),
     Appointment.countDocuments({ status: 'pending' }),
@@ -59,6 +61,7 @@ router.get('/dashboard', async (req, res) => {
       { $match: { quantity: { $gt: 0 } } },
       { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', { $ifNull: ['$purchasePrice', 0] }] } } } },
     ]),
+    Medicine.countDocuments(missingPriceFilter),
   ]);
   const map = Object.fromEntries(perDay.map((p) => [p._id, p.count]));
   res.json({
@@ -70,6 +73,7 @@ router.get('/dashboard', async (req, res) => {
     expiring,
     recentAppointments,
     appointmentsWeek: week.map((d) => ({ date: d, count: map[d] || 0 })),
+    fsda: complianceGaps(settings, { medicines, missingPrices }),
   });
 });
 
@@ -82,6 +86,7 @@ router.put('/settings', allow(...ROLE.ADMIN), async (req, res) => {
   delete body.createdAt;
   delete body.updatedAt;
   delete body.__v;
+  delete body.id;
   doc.set(body);
   await doc.save();
   logActivity(req, 'update', 'Settings', doc._id, 'Updated site settings');
@@ -92,6 +97,7 @@ router.put('/settings', allow(...ROLE.ADMIN), async (req, res) => {
 router.get('/upload/status', (_req, res) => res.json({ ready: cloudinaryReady }));
 router.post('/upload', uploadImage.single('file'), async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Choose a file to upload.');
+  checkUploadedFile(req.file);
   const folder = /^[a-z-]{1,30}$/.test(q(req, 'folder')) ? q(req, 'folder') : 'misc';
   const result = await uploadBuffer(req.file.buffer, { folder });
   logActivity(req, 'upload', 'File', result.public_id, `Uploaded ${req.file.originalname}`);
@@ -124,6 +130,8 @@ router.use(
     filters: ['role'],
     sort: 'name',
     activeField: null,
+    protectedFields: USER_SYSTEM_FIELDS,
+    select: '-tokenVersion',
     label: (d) => d.email,
     extend: (r) => {
       r.get('/roles', (_req, res) => res.json(ROLES));

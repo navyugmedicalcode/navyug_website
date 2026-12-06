@@ -1,4 +1,6 @@
+import './plugins.js'; // must stay first: registers validation before models compile
 import mongoose from 'mongoose';
+import { RX } from '../utils/validators.js';
 
 const { Schema } = mongoose;
 const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model });
@@ -34,8 +36,11 @@ const medicineSchema = new Schema(
     unit: { type: String, default: 'Strip' },
     packSize: String,
     mrp: { type: Number, default: 0 },
-    purchasePrice: { type: Number, default: 0 },
-    gst: { type: Number, default: 12 },
+    purchasePrice: { type: Number, default: 0 }, // price to retailer (PTR), per stock unit
+    // Price charged to the patient (price to consumer, PTC). Empty = sold at MRP. Published under the FSDA UP order.
+    salePrice: { type: Number },
+    pricesUpdatedAt: Date, // last change to MRP, purchase or sale price
+    gst: { type: Number, default: 12, min: [0, 'GST cannot be negative.'], max: [100, 'GST is a percentage (0–100).'] },
     reorderLevel: { type: Number, default: 20 },
     rackLocation: String,
     image: String, // product photo (Cloudinary or any image URL)
@@ -46,6 +51,13 @@ const medicineSchema = new Schema(
   },
   { timestamps: true }
 );
+// Drugs (Prices Control) Order 2013: nothing may be sold above its MRP.
+medicineSchema.path('salePrice').validate(function (v) {
+  return v == null || !this.mrp || v <= this.mrp;
+}, 'Sale price cannot be more than the MRP.');
+medicineSchema.pre('save', function () {
+  if (this.isNew || this.isModified('mrp') || this.isModified('purchasePrice') || this.isModified('salePrice')) this.pricesUpdatedAt = new Date();
+});
 medicineSchema.index({ name: 'text', genericName: 'text', brand: 'text' });
 medicineSchema.index({ name: 1, strength: 1, brand: 1 });
 export const Medicine = mongoose.model('Medicine', medicineSchema);
@@ -65,6 +77,9 @@ const batchSchema = new Schema(
   },
   { timestamps: true }
 );
+batchSchema.path('expiryDate').validate(function (v) {
+  return !this.mfgDate || !v || v > this.mfgDate;
+}, 'Expiry date must be after the manufacturing date.');
 batchSchema.index({ medicine: 1, batchNo: 1 }, { unique: true });
 batchSchema.index({ expiryDate: 1 });
 export const Batch = mongoose.model('Batch', batchSchema);
@@ -107,7 +122,7 @@ export const Supplier = mongoose.model(
       phone: String,
       email: String,
       address: String,
-      gstin: String,
+      gstin: { type: String, uppercase: true, validate: { validator: (v) => !v || RX.gstin.test(v), message: 'GSTIN has 15 letters and digits.' } },
       drugLicenseNo: String,
       notes: String,
       active: { type: Boolean, default: true },

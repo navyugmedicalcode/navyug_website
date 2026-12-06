@@ -166,7 +166,9 @@ export async function seedDemo() {
       { title: 'Advanced diagnostics', text: 'MRI, CT scan, X-ray, ultrasound and ECG, reported by our radiologists.', image: IMG.scans },
     ],
     social: { facebook: 'https://facebook.com/', instagram: 'https://instagram.com/', youtube: 'https://youtube.com/', twitter: '', linkedin: '' },
-    medicine: { showPublicCatalogue: true, showPrice: false, showStock: true },
+    medicine: { showPublicCatalogue: true, showPrice: true, showStock: true },
+    // FSDA UP order (1 Oct 2026): fill in the real licence numbers and pharmacist in Site settings → Pharmacy.
+    pharmacy: { name: 'Navyug Medical Center Pharmacy', licenceHolder: '', address: '', licences: [], pharmacists: [] },
     inventory: { expiryAlertDays: 90, defaultReorderLevel: 20 },
     seo: {
       metaTitle: 'Navyug Medical Center, Basti — Surgery, Maternity, Child Care & Diagnostics',
