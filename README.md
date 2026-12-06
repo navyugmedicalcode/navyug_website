@@ -29,7 +29,7 @@ Each folder is its own Vercel project.
   - Pick a doctor, then a date, then a time slot. Slots come from the doctor's real schedule and leave, and double-booking is blocked.
   - The patient gets a reference number.
   - The hospital is emailed.
-- Medicine catalogue. Admin settings control whether it shows at all, and whether it shows price and stock.
+- Pharmacy disclosure page (`/medicines`), as required by the FSDA Uttar Pradesh order of 1 October 2026 (see section 7).
 - About, Contact (enquiry form plus map), Gallery (photos and YouTube videos), Blog, FAQ & insurance.
 - Privacy, Terms and Disclaimer pages.
 - English/हिन्दी toggle, mobile call/WhatsApp bar, SEO meta tags, JSON-LD, sitemap.
@@ -118,11 +118,11 @@ npm run seed:fresh    # wipe all content (keeps user accounts) and reload demo d
 | Variable | Required | Notes |
 |---|:-:|---|
 | `MONGODB_URI` | ✓ | Atlas connection string; the database name goes before `?`, e.g. `/navyug?` |
-| `JWT_SECRET` | ✓ | Long random string: `openssl rand -hex 32` |
-| `JWT_EXPIRES_IN` | | Default `7d` |
-| `CLIENT_URL` | ✓ | Frontend URL(s), comma separated. Any `*.vercel.app` preview URL is also allowed |
+| `JWT_SECRET` | ✓ | Long random string: `openssl rand -hex 32`. In production staff login stays switched off until this is at least 32 characters |
+| `JWT_EXPIRES_IN` | | How long a login lasts. Default `1d` |
+| `CLIENT_URL` | ✓ | Frontend URL(s), comma separated. Preview URLs of the same Vercel project are also allowed (e.g. `navyug-website-git-main-….vercel.app` when `navyug-website.vercel.app` is listed); other sites are blocked |
 | `SITE_URL` | ✓ | Public website URL, used in emails and the sitemap |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | ✓ | First admin. Password must be 8+ characters. **Change it after first login** (sidebar → Change password) |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | ✓ | First admin. Password: 8–72 characters with at least one letter and one number, not containing the email name. **Change it after first login** (sidebar → Change password) |
 | `SEED_DEMO_DATA` | | `true` loads demo content into an empty database |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | ✓ for uploads | Without these the admin can still paste image links, but the Upload button returns an error |
 | `CLOUDINARY_FOLDER` | | Default `navyug` |
@@ -162,9 +162,72 @@ Then:
 
 Uploads are limited to 4 MB per file because of a Vercel limit.
 
+The frontend's `vercel.json` sends a Content-Security-Policy that only lets the site call its own API on `*.vercel.app` or `navyugmedicalcenter.in`. **If the API lives on any other domain, add it to `connect-src` in `frontend/vercel.json`**, otherwise the site loads with no data.
+
 ---
 
-## 6. Before going live
+## 6. Security
+
+**Validation.** Every form is checked in the browser for quick feedback, then checked again by the server, which is what actually enforces the rules:
+- Names, phone numbers, emails, PIN codes, times, dates, prices, quantities and text lengths are all validated. Each database model has rules, and the server refuses anything that breaks them.
+- Links typed in the admin panel (banner buttons, announcements, social media, insurer websites, images) must be `https://`, a page on the site (`/contact`), `tel:` or `mailto:`. `javascript:` and `data:` links are refused, and the website ignores them again when showing a page.
+- The map can only be a Google Maps embed, so nobody can frame another site inside yours.
+
+**Logins**
+- Passwords must be 8–72 characters with a letter and a number. They are stored as bcrypt hashes.
+- 5 wrong passwords in a row lock the account for 15 minutes. Each device is also limited to 10 login tries per 15 minutes.
+- Wrong-password attempts are recorded in the activity log.
+- A login lasts 1 day. Changing a password, role or "active" switch signs that person out on every device.
+- Login tokens are signed with `JWT_SECRET` and accepted only with the expected algorithm, issuer and audience, so a forged or edited token does not work.
+
+**API**
+- Rate limits: 300 requests per minute per device, and 8 form submissions per 10 minutes.
+- Request bodies are JSON only and limited to 1 MB.
+- Database operators (`$gt`, `$where`) and prototype-pollution keys are removed from every request.
+- Responses to logged-in staff are never cached.
+- Errors in production don't reveal internal details.
+
+**Spam.** The appointment and contact forms have a hidden trap field that bots fill and people never see. The forms also reject messages full of links. One mobile number can have only one open request per doctor per day, and at most 5 upcoming requests.
+
+**Uploads.** The server checks a file's actual contents, not just its name. A file pretending to be an image is refused, and so is an SVG that contains scripts.
+
+**Headers**
+- The website sends a strict Content-Security-Policy: no inline or third-party scripts except Google Analytics, and no framing by other sites.
+- It also sends HSTS, `X-Frame-Options`, `nosniff`, a referrer policy and a permissions policy.
+- The API sends its own locked-down headers through Helmet.
+- CORS allows only your own sites.
+
+**Your part**
+- Use a long random `JWT_SECRET`.
+- Keep `.env` out of Git (it already is).
+- Give each person their own account with the smallest role they need.
+- Disable accounts when people leave.
+- Check the activity log now and then.
+
+## 7. FSDA Uttar Pradesh medicine disclosure
+
+On 1 October 2026 the Commissioner, Food Safety and Drug Administration (FSDA), Uttar Pradesh, ordered hospital pharmacies to publish their medicine details on a public website. Hospital pharmacies in Lucknow have had their licences suspended for not complying. The **Medicines** page (`/medicines`) is built for this order. It needs no login and shows:
+- **Pharmacy licence details:** pharmacy name, licence holder, licensed premises, and drug licence numbers (e.g. Form 20 / Form 21) with validity.
+- **Appointed pharmacist:** name, Pharmacy Council registration number and photo.
+- **Every active medicine:** brand, generic name, manufacturer, strength and pack, purchase price (price to retailer), sale price (price to the patient), MRP, and stock.
+- **The date prices and stock were last updated.**
+- **A downloadable price list (PDF / Excel)** for the counter display and inspections.
+
+**What staff must do**
+1. **Site settings → Pharmacy:** enter the pharmacy name, licence holder, drug licence numbers and the appointed pharmacist. Until then the dashboard and the medicine master show what is missing.
+2. **Medicine master:** every medicine needs an MRP and a purchase price. Sale price is optional and defaults to MRP. It can never be above the MRP (DPCO 2013), and the server refuses it if it is.
+   - Purchase price and MRP update automatically from each stock-in or purchase entry.
+3. **Once a week** (the order asks for weekly updates), click **Confirm prices and stock are up to date** on the medicine master. The website shows that date, and the dashboard warns after 7 days.
+4. **Admin → Medicines → Counter QR notice:** print the notice (website address + QR code) and put it at the billing counter.
+5. **Reports → Medicine price list:** print the full price list and display it at the pharmacy.
+
+**Notes**
+- All active medicines are published; there is no switch to hide prices or the list any more. To take a medicine off the list, mark it inactive.
+- The 30 medicines now in the database are demo data. Replace them with the pharmacy's real list (Medicines → Bulk upload) before going live, because their purchase prices are published.
+- The pharmacy is run by an outside firm (per the hospital's details), so the licence holder may be that firm, not the hospital company. Enter exactly what is printed on the drug licence.
+- These requirements come from news reports of the order. Ask the local Drug Inspector (Basti) for the official copy and check that nothing else is required.
+
+## 8. Before going live
 
 1. Log in as admin and **change the password**.
 2. **Site settings** (all tabs):
