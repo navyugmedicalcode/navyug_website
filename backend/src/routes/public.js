@@ -1,0 +1,336 @@
+import { Router } from 'express';
+import mongoose from 'mongoose';
+import { Settings } from '../models/Settings.js';
+import {
+  Department,
+  Doctor,
+  Treatment,
+  Equipment,
+  Banner,
+  Testimonial,
+  BlogPost,
+  Announcement,
+  Partner,
+  Faq,
+} from '../models/content.js';
+import { Appointment, Enquiry } from '../models/requests.js';
+import { Medicine } from '../models/inventory.js';
+import { HttpError } from '../middleware/error.js';
+import { formLimiter, q } from '../middleware/security.js';
+import { istDate, istTime, weekday, isDateStr, buildSlots } from '../utils/dates.js';
+import { escapeRegex } from '../utils/slugify.js';
+import { notifyHospital, sendMail, tableEmail } from '../config/mailer.js';
+import { env } from '../config/env.js';
+
+const router = Router();
+
+const DOCTOR_CARD = 'name slug photo department designation qualification specialisation experience languages schedule onLeave leaveFrom leaveTo leaveNote available consultationFee';
+
+const nowActive = () => {
+  const now = new Date();
+  return {
+    active: true,
+    $and: [
+      { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+      { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] },
+    ],
+  };
+};
+
+/** Doctors sitting in OPD on a date, with their session for that day. */
+async function opdForDate(dateStr) {
+  const day = weekday(dateStr);
+  const doctors = await Doctor.find({ active: true, 'schedule.day': day })
+    .select(DOCTOR_CARD)
+    .populate('department', 'name slug icon')
+    .sort('order name');
+  const time = istTime();
+  const isToday = dateStr === istDate();
+  return doctors
+    .map((d) => {
+      const sessions = d.schedule.filter((s) => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
+      const onLeave = d.isOnLeave(dateStr) || !d.available;
+      let status = 'later';
+      if (onLeave) status = 'leave';
+      else if (isToday && sessions.some((s) => time >= s.start && time < s.end)) status = 'in';
+      else if (isToday && sessions.every((s) => time >= s.end)) status = 'done';
+      return {
+        _id: d._id,
+        name: d.name,
+        slug: d.slug,
+        photo: d.photo,
+        specialisation: d.specialisation,
+        qualification: d.qualification,
+        department: d.department,
+        sessions: sessions.map((s) => ({ start: s.start, end: s.end, room: s.room })),
+        status,
+        leaveNote: onLeave ? d.leaveNote : undefined,
+      };
+    })
+    .sort((a, b) => (a.sessions[0]?.start || '').localeCompare(b.sessions[0]?.start || ''));
+}
+
+/* Site settings (public) */
+router.get('/settings', async (_req, res) => {
+  res.json(await Settings.get());
+});
+
+/* Everything the home page needs in one request */
+router.get('/home', async (_req, res) => {
+  const today = istDate();
+  const [settings, banners, departments, doctors, testimonials, partners, posts, announcements, opd] = await Promise.all([
+    Settings.get(),
+    Banner.find({ active: true }).sort('order').lean(),
+    Department.find({ active: true }).sort('-featured order name').limit(12).lean(),
+    Doctor.find({ active: true }).select(`${DOCTOR_CARD} featured`).populate('department', 'name slug').sort('-featured order name').limit(16).lean(),
+    Testimonial.find({ active: true }).sort('order -createdAt').limit(9).lean(),
+    Partner.find({ active: true }).sort('type order').lean(),
+    BlogPost.find({ active: true }).select('-content').sort('-publishedAt').limit(3).lean(),
+    Announcement.find(nowActive()).sort('-createdAt').limit(5).lean(),
+    opdForDate(today),
+  ]);
+  res.json({ settings, banners, departments, doctors, testimonials, partners, posts, announcements, opd: { date: today, time: istTime(), doctors: opd } });
+});
+
+/* OPD board for any date */
+router.get('/opd', async (req, res) => {
+  const date = isDateStr(q(req, 'date')) ? q(req, 'date') : istDate();
+  res.json({ date, time: istTime(), doctors: await opdForDate(date) });
+});
+
+/* Active announcements */
+router.get('/announcements', async (_req, res) => {
+  res.json(await Announcement.find(nowActive()).sort('-createdAt').lean());
+});
+
+/* Site-wide search: doctors, departments, treatments */
+router.get('/search', async (req, res) => {
+  const term = q(req, 'q');
+  if (term.length < 2) return res.json({ doctors: [], departments: [], treatments: [] });
+  const rx = { $regex: escapeRegex(term), $options: 'i' };
+  const [doctors, departments, treatments] = await Promise.all([
+    Doctor.find({ active: true, $or: [{ name: rx }, { specialisation: rx }, { expertise: rx }] })
+      .select('name slug photo specialisation')
+      .limit(6)
+      .lean(),
+    Department.find({ active: true, $or: [{ name: rx }, { shortDescription: rx }, { services: rx }] })
+      .select('name slug icon')
+      .limit(6)
+      .lean(),
+    Treatment.find({ active: true, $or: [{ name: rx }, { symptoms: rx }] })
+      .select('name slug department')
+      .populate('department', 'name')
+      .limit(6)
+      .lean(),
+  ]);
+  res.json({ doctors, departments, treatments });
+});
+
+/* Department detail with its doctors, treatments and equipment */
+router.get('/departments/:slug', async (req, res) => {
+  const dept = await Department.findOne({ slug: req.params.slug, active: true }).lean();
+  if (!dept) throw new HttpError(404, 'Department not found.');
+  const [doctors, treatments, equipment] = await Promise.all([
+    Doctor.find({ department: dept._id, active: true }).select(DOCTOR_CARD).sort('order name').lean(),
+    Treatment.find({ department: dept._id, active: true }).select('name slug shortDescription symptoms').sort('name').lean(),
+    Equipment.find({ department: dept._id, active: true }).select('name slug image purpose').sort('order').lean(),
+  ]);
+  res.json({ ...dept, doctors, treatments, equipment });
+});
+
+/* Treatment detail with doctors and equipment */
+router.get('/treatments/:slug', async (req, res) => {
+  const t = await Treatment.findOne({ slug: req.params.slug, active: true }).populate('department', 'name slug').lean();
+  if (!t) throw new HttpError(404, 'Treatment not found.');
+  const [doctors, equipment] = await Promise.all([
+    Doctor.find({ active: true, $or: [{ treatments: t._id }, ...(t.department ? [{ department: t.department._id }] : [])] })
+      .select(DOCTOR_CARD)
+      .limit(6)
+      .lean(),
+    Equipment.find({ active: true, treatments: t._id }).select('name slug image purpose').lean(),
+  ]);
+  res.json({ ...t, doctors, equipment });
+});
+
+/* Doctor detail */
+router.get('/doctors/:slug', async (req, res) => {
+  const key = req.params.slug;
+  const where = mongoose.isValidObjectId(key) ? { _id: key } : { slug: key };
+  const doc = await Doctor.findOne({ ...where, active: true })
+    .populate('department', 'name slug')
+    .populate('treatments', 'name slug shortDescription')
+    .lean();
+  if (!doc) throw new HttpError(404, 'Doctor not found.');
+  res.json(doc);
+});
+
+/* Free appointment slots for a doctor on a date */
+router.get('/doctors/:id/slots', async (req, res) => {
+  const date = q(req, 'date');
+  if (!isDateStr(date)) throw new HttpError(400, 'Choose a valid date.');
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor.');
+  const doctor = await Doctor.findOne({ _id: req.params.id, active: true });
+  if (!doctor) throw new HttpError(404, 'Doctor not found.');
+  res.json(await slotsFor(doctor, date));
+});
+
+async function slotsFor(doctor, date) {
+  const day = weekday(date);
+  const sessions = doctor.schedule.filter((s) => s.day === day);
+  if (!doctor.available || doctor.isOnLeave(date))
+    return { date, onLeave: true, note: doctor.leaveNote || 'Doctor is not available on this date.', slots: [] };
+  if (!sessions.length) return { date, onLeave: false, note: 'No OPD on this day.', slots: [] };
+
+  const booked = await Appointment.find({ doctor: doctor._id, date, status: { $nin: ['cancelled'] } }).select('slot').lean();
+  const taken = new Set(booked.map((b) => b.slot));
+  const isToday = date === istDate();
+  const now = istTime();
+  const slots = sessions
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .flatMap((s) => buildSlots(s.start, s.end, doctor.slotMinutes || 15))
+    .map((time) => ({ time, available: !taken.has(time) && !(isToday && time <= now) }));
+  return { date, onLeave: false, slots };
+}
+
+/* Book an appointment */
+const phoneOk = (p) => /^[6-9]\d{9}$/.test(String(p || '').replace(/[\s-]/g, '').replace(/^(\+91|91|0)/, ''));
+const emailOk = (e) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+router.post('/appointments', formLimiter, async (req, res) => {
+  const b = req.body || {};
+  const data = {
+    patientName: str(b.patientName, 100),
+    phone: str(b.phone, 20),
+    email: str(b.email, 120),
+    age: Number(b.age) || undefined,
+    gender: ['male', 'female', 'other'].includes(b.gender) ? b.gender : '',
+    date: str(b.date, 10),
+    slot: str(b.slot, 5),
+    message: str(b.message, 1000),
+  };
+  const errors = {};
+  if (data.patientName.length < 2) errors.patientName = 'Enter the patient name.';
+  if (!phoneOk(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
+  if (!emailOk(data.email)) errors.email = 'Enter a valid email or leave it blank.';
+  const today = istDate();
+  const max = istDate(new Date(Date.now() + 60 * 864e5));
+  if (!isDateStr(data.date) || data.date < today || data.date > max) errors.date = 'Choose a date within the next 60 days.';
+
+  let doctor = null;
+  let department = null;
+  if (b.doctor && mongoose.isValidObjectId(b.doctor)) doctor = await Doctor.findOne({ _id: b.doctor, active: true });
+  if (b.department && mongoose.isValidObjectId(b.department)) department = await Department.findOne({ _id: b.department, active: true });
+  if (doctor && !department && doctor.department) department = await Department.findById(doctor.department);
+  if (!doctor && !department) errors.department = 'Choose a department or doctor.';
+
+  if (doctor && !errors.date) {
+    const { slots, onLeave, note } = await slotsFor(doctor, data.date);
+    if (onLeave || !slots.length) errors.date = note || 'Doctor is not available on this date.';
+    else if (!data.slot) errors.slot = 'Choose a time slot.';
+    else if (!slots.find((s) => s.time === data.slot && s.available)) errors.slot = 'That slot was just taken. Please choose another.';
+  }
+  if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted fields.', errors);
+
+  const appt = await Appointment.create({ ...data, doctor: doctor?._id, department: department?._id });
+  const rows = [
+    ['Reference', appt.refNo],
+    ['Patient', data.patientName],
+    ['Phone', data.phone],
+    ['Email', data.email],
+    ['Age / Gender', [data.age, data.gender].filter(Boolean).join(' / ')],
+    ['Department', department?.name],
+    ['Doctor', doctor?.name],
+    ['Date', data.date],
+    ['Time', data.slot],
+    ['Message', data.message],
+  ];
+  notifyHospital(`New appointment request ${appt.refNo}`, tableEmail('New appointment request', rows, `Manage it in the admin panel: ${env.siteUrl}/admin/appointments`), data.email || undefined);
+  if (data.email)
+    sendMail({
+      to: data.email,
+      subject: `Appointment request received — ${appt.refNo}`,
+      html: tableEmail('We have received your appointment request', rows, 'Our front desk will call you to confirm. For emergencies call our 24×7 number.'),
+    });
+  res.status(201).json({ refNo: appt.refNo, date: appt.date, slot: appt.slot, doctor: doctor?.name, department: department?.name });
+});
+
+/* Contact enquiry */
+router.post('/enquiries', formLimiter, async (req, res) => {
+  const b = req.body || {};
+  const data = { name: str(b.name, 100), phone: str(b.phone, 20), email: str(b.email, 120), subject: str(b.subject, 150), message: str(b.message, 2000) };
+  const errors = {};
+  if (data.name.length < 2) errors.name = 'Enter your name.';
+  if (!data.phone && !data.email) errors.phone = 'Give a phone number or email so we can reply.';
+  if (data.phone && !phoneOk(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number.';
+  if (!emailOk(data.email)) errors.email = 'Enter a valid email.';
+  if (data.message.length < 5) errors.message = 'Write a short message.';
+  if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted fields.', errors);
+  const enq = await Enquiry.create(data);
+  notifyHospital(`Website enquiry: ${data.subject || data.name}`, tableEmail('New website enquiry', Object.entries(data)), data.email || undefined);
+  res.status(201).json({ ok: true, id: enq._id });
+});
+
+/* Public medicine catalogue (respects hospital visibility settings) */
+router.get('/medicines', async (req, res) => {
+  const settings = await Settings.get();
+  const vis = settings.medicine || {};
+  if (!vis.showPublicCatalogue) return res.json({ enabled: false, items: [], categories: [] });
+  const filter = { active: true, showOnWebsite: true };
+  const term = q(req, 'q');
+  if (term) {
+    const rx = { $regex: escapeRegex(term), $options: 'i' };
+    filter.$or = [{ name: rx }, { genericName: rx }, { brand: rx }, { manufacturer: rx }];
+  }
+  if (q(req, 'category')) filter.category = q(req, 'category');
+  if (q(req, 'form')) filter.form = q(req, 'form');
+  const page = Math.max(1, parseInt(q(req, 'page'), 10) || 1);
+  const limit = 30;
+  const [docs, total, categories] = await Promise.all([
+    Medicine.find(filter).sort('name').skip((page - 1) * limit).limit(limit).lean(),
+    Medicine.countDocuments(filter),
+    Medicine.distinct('category', { active: true, showOnWebsite: true }),
+  ]);
+  const items = docs.map((m) => ({
+    _id: m._id,
+    name: m.name,
+    genericName: m.genericName,
+    category: m.category,
+    form: m.form,
+    strength: m.strength,
+    manufacturer: m.manufacturer,
+    image: m.image,
+    prescriptionRequired: m.prescriptionRequired,
+    ...(vis.showPrice ? { mrp: m.mrp, unit: m.unit } : {}),
+    ...(vis.showStock ? { availability: m.totalStock <= 0 ? 'out' : m.totalStock <= m.reorderLevel ? 'low' : 'in' } : {}),
+  }));
+  res.json({ enabled: true, showPrice: vis.showPrice, showStock: vis.showStock, items, total, page, pages: Math.ceil(total / limit) || 1, categories: categories.sort() });
+});
+
+/* FAQ grouped */
+router.get('/faqs', async (_req, res) => {
+  res.json(await Faq.find({ active: true }).sort('category order').lean());
+});
+
+/* Dynamic sitemap */
+router.get('/sitemap.xml', async (_req, res) => {
+  const base = env.siteUrl;
+  const statics = ['', 'about', 'departments', 'treatments', 'equipment', 'doctors', 'appointment', 'medicines', 'gallery', 'blog', 'faq', 'contact', 'privacy-policy', 'terms', 'disclaimer'];
+  const [depts, docs, treats, posts] = await Promise.all([
+    Department.find({ active: true }).select('slug updatedAt').lean(),
+    Doctor.find({ active: true }).select('slug updatedAt').lean(),
+    Treatment.find({ active: true }).select('slug updatedAt').lean(),
+    BlogPost.find({ active: true }).select('slug updatedAt').lean(),
+  ]);
+  const url = (loc, d) => `<url><loc>${base}/${loc}</loc>${d ? `<lastmod>${new Date(d).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[
+    ...statics.map((s) => url(s)),
+    ...depts.map((d) => url(`departments/${d.slug}`, d.updatedAt)),
+    ...docs.map((d) => url(`doctors/${d.slug}`, d.updatedAt)),
+    ...treats.map((d) => url(`treatments/${d.slug}`, d.updatedAt)),
+    ...posts.map((d) => url(`blog/${d.slug}`, d.updatedAt)),
+  ].join('')}</urlset>`;
+  res.type('application/xml').send(xml);
+});
+
+export default router;
