@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Mail, Menu, Phone, Siren, X, Ca
 import { useSite } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { useFetch } from '../../lib/useFetch.js';
-import { telHref, waHref } from '../../lib/format.js';
+import { safeHref, telHref, waHref } from '../../lib/format.js';
 import { SocialIcon } from '../ui/Social.jsx';
 import Footer from './Footer.jsx';
 import { PageSkeleton } from '../ui/States.jsx';
@@ -86,7 +86,7 @@ function useNav() {
     { to: '/doctors', label: t('nav.doctors'), icon: Stethoscope },
     { to: '/treatments', label: t('nav.treatments'), icon: Activity },
     { to: '/equipment', label: t('nav.equipment'), icon: Microscope },
-    ...(settings.medicine?.showPublicCatalogue !== false ? [{ to: '/medicines', label: t('nav.medicines'), icon: Pill }] : []),
+    { to: '/medicines', label: t('nav.medicines'), icon: Pill }, // always public (FSDA UP order)
     { to: '/contact', label: t('nav.contact'), icon: MapPin },
   ];
   const more = [
@@ -267,7 +267,7 @@ function MobileMenu({ onClose }) {
             ))}
           </nav>
 
-          {(settings.opdTimings?.length > 0 || c.mapLink) && (
+          {(settings.opdTimings?.length > 0 || safeHref(c.mapLink)) && (
             <div className="mx-4 mb-4 rounded-2xl bg-mist p-4 text-sm">
               {(settings.opdTimings || []).slice(0, 3).map((o) => (
                 <p key={o.label} className="py-1">
@@ -275,8 +275,8 @@ function MobileMenu({ onClose }) {
                   <span className="block text-muted">{o.time}</span>
                 </p>
               ))}
-              {c.mapLink && (
-                <a href={c.mapLink} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 font-semibold text-navy-800">
+              {safeHref(c.mapLink) && (
+                <a href={safeHref(c.mapLink)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 font-semibold text-navy-800">
                   <Navigation className="h-4 w-4" aria-hidden="true" /> {t('cta.directions')}
                 </a>
               )}
@@ -372,13 +372,13 @@ function AnnouncementStrip() {
       <div className="container-x flex min-h-9 items-center gap-2.5 py-1 sm:min-h-10 sm:gap-3 sm:py-1.5">
         <Megaphone className="h-4 w-4 shrink-0 text-marigold-deep" aria-hidden="true" />
         <p className="line-clamp-2 min-w-0 flex-1 leading-snug sm:line-clamp-none" aria-live="polite">
-          {a.link ? (
-            a.link.startsWith('/') ? (
+          {safeHref(a.link) ? (
+            safeHref(a.link).startsWith('/') ? (
               <Link to={a.link} className="hover:underline">
                 {body}
               </Link>
             ) : (
-              <a href={a.link} className="hover:underline" target="_blank" rel="noreferrer">
+              <a href={safeHref(a.link)} className="hover:underline" target="_blank" rel="noopener noreferrer">
                 {body}
               </a>
             )
