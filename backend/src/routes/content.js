@@ -45,7 +45,7 @@ router.use(
   })
 );
 router.use('/banners', crudRouter(Banner, { searchFields: ['title'], sort: 'order', label: (d) => d.title }));
-router.use('/testimonials', crudRouter(Testimonial, { searchFields: ['name', 'message'], sort: 'order -createdAt' }));
+router.use('/testimonials', crudRouter(Testimonial, { searchFields: ['name', 'message', 'treatment', 'location'], filters: ['source'], filterValue: { source: (v) => (v === 'admin' ? { $ne: 'patient' } : v) }, sort: 'order -createdAt', publicRead: false, readRoles: ROLE.CONTENT }));
 router.use(
   '/blog',
   crudRouter(BlogPost, { searchFields: ['title', 'excerpt', 'tags'], filters: ['category'], sort: '-publishedAt', deleteRoles: ROLE.CONTENT })

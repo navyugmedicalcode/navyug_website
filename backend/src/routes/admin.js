@@ -4,7 +4,7 @@ import { HttpError } from '../middleware/error.js';
 import { q, uploadImage, checkUploadedFile } from '../middleware/security.js';
 import { Settings } from '../models/Settings.js';
 import { User, ROLES, USER_SYSTEM_FIELDS } from '../models/User.js';
-import { Doctor, Department } from '../models/content.js';
+import { Doctor, Department, Testimonial } from '../models/content.js';
 import { Appointment, Enquiry, ActivityLog } from '../models/requests.js';
 import { Medicine, Batch } from '../models/inventory.js';
 import { uploadBuffer, cloudinaryReady } from '../config/cloudinary.js';
@@ -41,6 +41,7 @@ router.get('/dashboard', async (req, res) => {
     perDay,
     stockValue,
     missingPrices,
+    feedbackNew,
   ] = await Promise.all([
     Appointment.countDocuments({ date: today, status: { $ne: 'cancelled' } }),
     Appointment.countDocuments({ status: 'pending' }),
@@ -62,11 +63,12 @@ router.get('/dashboard', async (req, res) => {
       { $group: { _id: null, value: { $sum: { $multiply: ['$quantity', { $ifNull: ['$purchasePrice', 0] }] } } } },
     ]),
     Medicine.countDocuments(missingPriceFilter),
+    Testimonial.countDocuments({ source: 'patient', createdAt: { $gte: new Date(Date.now() - 7 * 864e5) } }),
   ]);
   const map = Object.fromEntries(perDay.map((p) => [p._id, p.count]));
   res.json({
     today,
-    counts: { apptToday, apptPending, enquiriesNew, doctors, departments, medicines, lowStockCount, expiringCount, expiredCount },
+    counts: { apptToday, apptPending, enquiriesNew, feedbackNew, doctors, departments, medicines, lowStockCount, expiringCount, expiredCount },
     stockValue: stockValue[0]?.value || 0,
     alertDays,
     lowStock,

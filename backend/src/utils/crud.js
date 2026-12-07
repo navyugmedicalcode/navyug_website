@@ -21,6 +21,7 @@ export function crudRouter(Model, opts = {}) {
     entity = Model.modelName,
     searchFields = ['name'],
     filters = [],
+    filterValue = {}, // optional: field -> (value) => Mongo condition
     populate = '',
     sort = 'order -createdAt',
     publicRead = true,
@@ -59,7 +60,7 @@ export function crudRouter(Model, opts = {}) {
       if (!v) continue;
       if (v === 'true' || v === 'false') filter[f] = v === 'true';
       else if (Model.schema.path(f)?.instance === 'ObjectId' && !mongoose.isValidObjectId(v)) continue;
-      else filter[f] = v;
+      else filter[f] = filterValue[f] ? filterValue[f](v) : v;
     }
     const search = q(req, 'q');
     if (search) {

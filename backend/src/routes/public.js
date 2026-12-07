@@ -27,6 +27,7 @@ import { sendReport } from '../utils/reports.js';
 
 const router = Router();
 
+const PUBLIC_REVIEW = 'name location treatment message rating photo createdAt';
 const DOCTOR_CARD = 'name slug photo department designation qualification specialisation experience languages schedule onLeave leaveFrom leaveTo leaveNote available consultationFee';
 
 const nowActive = () => {
@@ -86,7 +87,7 @@ router.get('/home', async (_req, res) => {
     Banner.find({ active: true }).sort('order').lean(),
     Department.find({ active: true }).sort('-featured order name').limit(12).lean(),
     Doctor.find({ active: true }).select(`${DOCTOR_CARD} featured`).populate('department', 'name slug').sort('-featured order name').limit(16).lean(),
-    Testimonial.find({ active: true }).sort('order -createdAt').limit(9).lean(),
+    Testimonial.find({ active: true }).select(PUBLIC_REVIEW).sort('order -createdAt').limit(9).lean(),
     Partner.find({ active: true }).sort('type order').lean(),
     BlogPost.find({ active: true }).select('-content').sort('-publishedAt').limit(3).lean(),
     Announcement.find(nowActive()).sort('-createdAt').limit(5).lean(),
@@ -301,6 +302,60 @@ router.post('/enquiries', formLimiter, async (req, res) => {
   const enq = await Enquiry.create(data);
   notifyHospital(`Website enquiry: ${data.subject || data.name}`, tableEmail('New website enquiry', Object.entries(data)), data.email || undefined);
   res.status(201).json({ ok: true, id: enq._id });
+});
+
+/*
+ * Patient feedback. Reviews sent here are saved as testimonials marked
+ * source: 'patient' and appear on the website straight away (the client's
+ * requirement); staff can hide or delete any of them in Admin → Testimonials.
+ */
+router.get('/feedback', async (req, res) => {
+  const page = Math.max(1, Math.min(500, parseInt(q(req, 'page'), 10) || 1));
+  const limit = 12;
+  const filter = { active: true };
+  const [items, total, stats] = await Promise.all([
+    Testimonial.find(filter).select(PUBLIC_REVIEW).sort('-createdAt').skip((page - 1) * limit).limit(limit).lean(),
+    Testimonial.countDocuments(filter),
+    Testimonial.aggregate([{ $match: filter }, { $group: { _id: '$rating', count: { $sum: 1 } } }]),
+  ]);
+  const breakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  for (const s of stats) if (breakdown[s._id] !== undefined) breakdown[s._id] = s.count;
+  const count = Object.values(breakdown).reduce((a, b) => a + b, 0);
+  const average = count ? Math.round((Object.entries(breakdown).reduce((a, [r, n]) => a + r * n, 0) / count) * 10) / 10 : 0;
+  res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)), summary: { average, count, breakdown } });
+});
+
+router.post('/feedback', formLimiter, async (req, res) => {
+  const b = req.body || {};
+  if (isBot(b)) return res.status(201).json({ ok: true });
+  const rating = Number(b.rating);
+  const data = {
+    name: str(b.name, 80).replace(/\s+/g, ' '),
+    phone: str(b.phone, 20),
+    location: str(b.location, 80).replace(/\s+/g, ' '),
+    treatment: str(b.treatment, 80).replace(/\s+/g, ' '),
+    message: str(b.message, 1000).replace(/\n{3,}/g, '\n\n'),
+    rating,
+  };
+  const errors = {};
+  if (data.name.length < 2) errors.name = 'Enter your name.';
+  else if (!nameOk(data.name)) errors.name = 'Use letters, spaces and dots only.';
+  if (data.phone && !isMobile(data.phone)) errors.phone = 'Enter a valid 10-digit mobile number, or leave it empty.';
+  if (data.location && !/^[\p{L}\p{M}\d .,'()-]{2,80}$/u.test(data.location)) errors.location = 'Use letters and numbers only.';
+  if (data.treatment && !/^[\p{L}\p{M}\d .,'&()/+-]{2,80}$/u.test(data.treatment)) errors.treatment = 'Use letters and numbers only.';
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) errors.rating = 'Choose a rating from 1 to 5 stars.';
+  if (data.message.length < 10) errors.message = 'Write at least a line about your experience.';
+  else if (LINKS.test(data.message)) errors.message = 'Please remove web links from your feedback.';
+  LINKS.lastIndex = 0;
+  if (b.consent !== true) errors.consent = 'Please agree to show your feedback on the website.';
+  if (Object.keys(errors).length) throw new HttpError(400, 'Please check the highlighted fields.', errors);
+  if (data.phone) data.phone = normaliseMobile(data.phone);
+  const review = await Testimonial.create({ ...data, source: 'patient', active: true, order: 0 });
+  notifyHospital(
+    `New patient feedback: ${'★'.repeat(rating)} from ${data.name}`,
+    tableEmail('New feedback from the website', [['Name', data.name], ['Rating', `${rating} / 5`], ['Mobile', data.phone || '—'], ['Town', data.location || '—'], ['Treatment', data.treatment || '—'], ['Feedback', data.message]])
+  );
+  res.status(201).json({ ok: true, id: review._id });
 });
 
 /*

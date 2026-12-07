@@ -163,6 +163,10 @@ export const Testimonial = mongoose.model(
       message: { type: String, required: true },
       rating: { type: Number, min: 1, max: 5, default: 5 },
       photo: String,
+      // Who added it: 'admin' (typed in the admin panel) or 'patient' (sent from the website's feedback form).
+      source: { type: String, enum: ['admin', 'patient'], default: 'admin', index: true },
+      // Patient's mobile, for staff only. Never sent to the public site.
+      phone: String,
       active: { type: Boolean, default: true },
       order: { type: Number, default: 0 },
     },
