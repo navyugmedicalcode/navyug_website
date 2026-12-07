@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, MapPin, Navigation, Phone, Pill, ShieldCheck, Siren, Star, Stethoscope, Building2 } from 'lucide-react';
+import { ArrowUpRight, MapPin, MessageSquareHeart, Navigation, Phone, Pill, ShieldCheck, Siren, Stethoscope, Building2 } from 'lucide-react';
 import Hero from '../components/home/Hero.jsx';
 import Seo from '../components/ui/Seo.jsx';
 import Img from '../components/ui/Img.jsx';
 import Counter from '../components/ui/Counter.jsx';
 import DoctorCard from '../components/ui/DoctorCard.jsx';
+import ReviewCard from '../components/ui/ReviewCard.jsx';
 import { AccreditationSeal, CoverageChecker } from '../components/insurance/Coverage.jsx';
 import { AdminHint, DoctorCardSkeleton, ErrorState, Skeleton, SkeletonGroup, SkeletonText } from '../components/ui/States.jsx';
 import { useFetch } from '../lib/useFetch.js';
@@ -277,25 +278,17 @@ function Testimonials({ items }) {
   return (
     <section className="section">
       <div className="container-x">
-        <SectionHead title={t('home.stories')} />
+        <SectionHead title={t('home.stories')} to="/feedback" linkLabel="All reviews" />
         <div className="scrollbar-none -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-3">
           {items.slice(0, 6).map((r) => (
-            <figure key={r._id} className="flex w-[85%] shrink-0 snap-start flex-col rounded-[var(--radius-panel)] border border-line p-5 sm:w-auto sm:p-6">
-              <div className="flex gap-0.5 text-marigold" aria-label={`${r.rating} out of 5`}>
-                {Array.from({ length: 5 }, (_, i) => (
-                  <Star key={i} className={`h-4 w-4 ${i < r.rating ? 'fill-current' : 'text-line'}`} />
-                ))}
-              </div>
-              <blockquote className="mt-3 flex-1 text-[0.98rem] leading-relaxed text-ink/90 sm:mt-4 sm:text-[1.02rem]">“{r.message}”</blockquote>
-              <figcaption className="mt-6 flex items-center gap-3 border-t border-line pt-4">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-navy-50 font-display font-semibold text-navy-700">{r.name[0]}</span>
-                <span>
-                  <span className="block font-semibold text-navy-900">{r.name}</span>
-                  <span className="block text-sm text-muted">{[r.treatment, r.location].filter(Boolean).join(', ')}</span>
-                </span>
-              </figcaption>
-            </figure>
+            <ReviewCard key={r._id} review={r} className="w-[85%] shrink-0 snap-start sm:w-auto" />
           ))}
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-8">
+          <Link to="/feedback" className="btn-primary">
+            <MessageSquareHeart className="h-4 w-4" /> Share your feedback
+          </Link>
+          <p className="text-[0.95rem] text-muted">Treated with us? Tell other patients about your experience.</p>
         </div>
       </div>
     </section>

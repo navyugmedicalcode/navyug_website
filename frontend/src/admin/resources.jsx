@@ -282,20 +282,51 @@ export const RESOURCES = {
 
   testimonials: {
     title: 'Testimonials',
+    intro: 'Patient reviews. “Patient” ones were sent from the website’s feedback page and go live straight away; hide or delete any that should not be public.',
     endpoint: '/testimonials',
     singular: 'testimonial',
+    searchPlaceholder: 'Search name, feedback, town or treatment',
+    filters: [{ name: 'source', label: 'Added by', options: [{ value: 'patient', label: 'Patients (website)' }, { value: 'admin', label: 'Admin' }] }],
+    minWidth: '58rem',
     columns: [
-      { key: 'name', label: 'Patient', render: (d) => <Name title={d.name} sub={[d.treatment, d.location].filter(Boolean).join(', ')} /> },
+      {
+        key: 'name',
+        label: 'Patient',
+        render: (d) => (
+          <div>
+            <Name title={d.name} sub={[d.treatment, d.location].filter(Boolean).join(', ')} />
+            {d.phone && (
+              <a href={telHref(d.phone)} className="mt-0.5 inline-flex items-center gap-1 text-xs text-navy-600 hover:underline">
+                <Phone className="h-3 w-3" /> {d.phone}
+              </a>
+            )}
+          </div>
+        ),
+      },
       { key: 'message', label: 'Feedback', render: (d) => <p className="line-clamp-2 max-w-md text-sm">{d.message}</p> },
-      { key: 'rating', label: 'Rating', render: (d) => '★'.repeat(d.rating || 0) },
+      { key: 'rating', label: 'Rating', render: (d) => <span className="whitespace-nowrap text-marigold" aria-label={`${d.rating} out of 5`}>{'★'.repeat(d.rating || 0)}<span className="text-line">{'★'.repeat(5 - (d.rating || 0))}</span></span> },
+      {
+        key: 'source',
+        label: 'Added by',
+        render: (d) => (
+          <div className="flex flex-col items-start gap-1">
+            {d.source === 'patient' ? <span className="chip bg-marigold-soft text-marigold-deep">Patient</span> : <span className="chip bg-navy-50 text-navy-700">Admin</span>}
+            <span className="whitespace-nowrap text-xs text-muted">
+              {niceDate(d.createdAt)}
+              {d.source === 'patient' && Date.now() - new Date(d.createdAt) < 7 * 864e5 && <span className="ml-1.5 font-semibold text-leaf">New</span>}
+            </span>
+          </div>
+        ),
+      },
       { key: 'active', label: 'Website', render: (d) => <Active doc={d} /> },
     ],
     fields: [
-      { name: 'name', label: 'Patient name', required: true },
-      { name: 'location', label: 'Location' },
-      { name: 'treatment', label: 'Treatment / department' },
+      { name: 'name', label: 'Patient name', required: true, personName: true, maxLength: 80 },
+      { name: 'location', label: 'Town or village', maxLength: 80 },
+      { name: 'treatment', label: 'Treatment / department', maxLength: 80 },
       { name: 'rating', label: 'Rating', type: 'select', options: ['5', '4', '3', '2', '1'], placeholder: false },
-      { name: 'message', label: 'Feedback', type: 'textarea', rows: 4, required: true },
+      { name: 'phone', label: 'Patient mobile (staff only, never shown on the website)', type: 'tel', showIf: (v) => v.source === 'patient' },
+      { name: 'message', label: 'Feedback', type: 'textarea', rows: 4, required: true, maxLength: 1000 },
       activeField,
       orderField,
     ],

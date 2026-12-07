@@ -30,6 +30,7 @@ Each folder is its own Vercel project.
   - The patient gets a reference number.
   - The hospital is emailed.
 - Pharmacy disclosure page (`/medicines`), as required by the FSDA Uttar Pradesh order of 1 October 2026 (see section 7).
+- Patient feedback page (`/feedback`): average rating, all reviews, and a form where patients post a star rating and review. Reviews are saved as testimonials marked **Patient** and go live straight away; staff can hide or delete them in **Admin → Testimonials**, filter by *Added by* (Patients / Admin), and see the patient's mobile (never shown publicly). The hospital gets an email for each new review when SMTP is set.
 - About, Contact (enquiry form plus map), Gallery (photos and YouTube videos), Blog, FAQ & insurance.
 - Privacy, Terms and Disclaimer pages.
 - English/हिन्दी toggle, mobile call/WhatsApp bar, SEO meta tags, JSON-LD, sitemap.

@@ -20,6 +20,7 @@ const Blog = lazy(() => import('./pages/Blog.jsx'));
 const BlogPost = lazy(() => import('./pages/BlogPost.jsx'));
 const Faq = lazy(() => import('./pages/Faq.jsx'));
 const Insurance = lazy(() => import('./pages/Insurance.jsx'));
+const Feedback = lazy(() => import('./pages/Feedback.jsx'));
 const Legal = lazy(() => import('./pages/Legal.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="blog/:slug" element={<BlogPost />} />
           <Route path="faq" element={<Faq />} />
           <Route path="insurance" element={<Insurance />} />
+          <Route path="feedback" element={<Feedback />} />
           <Route path="privacy-policy" element={<Legal page="privacy" />} />
           <Route path="terms" element={<Legal page="terms" />} />
           <Route path="disclaimer" element={<Legal page="disclaimer" />} />

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, Mail, Menu, Phone, Siren, X, CalendarDays, Megaphone, Search, Stethoscope, Home as HomeIcon, Info, Building2, Activity, Microscope, Pill, MapPin, Images, Newspaper, ShieldCheck, HelpCircle, Navigation } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Mail, Menu, Phone, Siren, X, CalendarDays, Megaphone, Search, Stethoscope, Home as HomeIcon, Info, Building2, Activity, Microscope, Pill, MapPin, Images, Newspaper, ShieldCheck, HelpCircle, Navigation, MessageSquareHeart } from 'lucide-react';
 import { useSite } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { useFetch } from '../../lib/useFetch.js';
@@ -93,6 +93,7 @@ function useNav() {
     { to: '/gallery', label: t('nav.gallery'), icon: Images },
     { to: '/blog', label: t('nav.blog'), icon: Newspaper },
     { to: '/insurance', label: t('nav.insurance'), icon: ShieldCheck },
+    { to: '/feedback', label: t('nav.feedback'), icon: MessageSquareHeart },
     { to: '/faq', label: t('nav.faq'), icon: HelpCircle },
   ];
   return { primary, more };

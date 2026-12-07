@@ -34,7 +34,7 @@ export const NAV = [
       { to: '/admin/announcements', label: 'Announcements', icon: Megaphone, roles: ROLE.CONTENT },
       { to: '/admin/blog', label: 'Blog & news', icon: Newspaper, roles: ROLE.CONTENT },
       { to: '/admin/gallery', label: 'Gallery', icon: Camera, roles: ROLE.CONTENT },
-      { to: '/admin/testimonials', label: 'Testimonials', icon: Quote, roles: ROLE.CONTENT },
+      { to: '/admin/testimonials', label: 'Testimonials', icon: Quote, roles: ROLE.CONTENT, count: 'feedbackNew' },
       { to: '/admin/partners', label: 'Insurance & TPA', icon: ShieldCheck, roles: ROLE.CONTENT },
       { to: '/admin/faqs', label: 'FAQs', icon: CircleHelp, roles: ROLE.CONTENT },
     ],

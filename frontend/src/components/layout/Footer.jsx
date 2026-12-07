@@ -44,6 +44,7 @@ export default function Footer() {
     ['/gallery', t('nav.gallery')],
     ['/blog', t('nav.blog')],
     ['/insurance', t('nav.insurance')],
+    ['/feedback', t('nav.feedback')],
     ['/faq', t('nav.faq')],
   ];
 
