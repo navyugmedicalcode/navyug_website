@@ -174,6 +174,11 @@ export default function Footer() {
             </Link>
           </nav>
         </div>
+        <p className="container-x pb-5 text-center text-xs text-white/40 sm:-mt-2">
+          <a href="https://winntrix.com/" target="_blank" rel="noopener" className="transition-colors hover:text-white/80">
+            Designed by Winntrix Pvt. Ltd.
+          </a>
+        </p>
       </div>
     </footer>
   );
