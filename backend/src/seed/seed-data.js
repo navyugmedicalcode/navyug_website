@@ -128,7 +128,7 @@ export async function seedDemo() {
       phoneAlt: '+91 73880 37152',
       emergency: '+91 91989 16147',
       ambulance: '+91 87872 53984',
-      whatsapp: '919876543210',
+      whatsapp: '919214414151',
       email: 'navyugmedicalcentre1@gmail.com',
       mapEmbedUrl: 'https://www.google.com/maps?q=Navyug+Medical+Centre,+Malviya+Road,+Basti,+Uttar+Pradesh&output=embed',
       mapLink: 'https://www.google.com/maps/search/?api=1&query=Navyug+Medical+Centre+Malviya+Road+Basti',
@@ -150,9 +150,9 @@ export async function seedDemo() {
       { title: 'Canteen', text: 'An on-site canteen for patients, families and attendants.', icon: 'UtensilsCrossed' },
     ],
     leadership: [
-      { name: 'Dr. R. K. Sharma', role: 'Founder & Managing Director', photo: '', bio: 'A physician with over 30 years of practice, Dr. Sharma founded Navyug to bring specialist care closer to home.' },
-      { name: 'Dr. Meena Sharma', role: 'Medical Director', photo: '', bio: 'Leads clinical quality, training and patient safety across all departments.' },
-      { name: 'Mr. Amit Gupta', role: 'Hospital Administrator', photo: '', bio: 'Manages operations, billing, insurance desks and patient services.' },
+      { name: 'Dr. Shashi Srivastava', role: 'Senior Obstetrician & Gynaecologist', photo: '', bio: 'MBBS, DFW, DGO (NARCHI, Kolkata). Over 45 years of experience in pregnancy care, normal and caesarean deliveries, and gynaecological surgery.' },
+      { name: 'Dr. Abhijat Kumar', role: 'General & Laparoscopic Surgeon', photo: '', bio: 'MBBS, MS (Surgery), FMAS. 14 years of experience in laparoscopic, hernia, gallbladder, thyroid and breast surgery.' },
+      { name: 'Dr. Divyjat Kumar', role: 'Radiologist', photo: '', bio: 'MBBS, MD (Radio Diagnosis). Reports MRI, CT scan, ultrasound and X-ray at the hospital’s diagnostics centre.' },
     ],
     awards: [
       { title: 'Best Community Hospital (placeholder)', issuer: 'State Health Awards', year: '2024' },
@@ -219,9 +219,27 @@ export async function seedDemo() {
     ['CLT (Cystolithotripsy)', 'General Surgery', 'Telescopic breaking and removal of bladder stones — no cuts.', ['Pain in the lower abdomen', 'Interrupted urine stream', 'Blood in urine', 'Frequent urination'], 'Under anaesthesia, a telescope is passed into the bladder; the stone is broken into small pieces and washed out.', 'Most patients go home in a day.', '1 day stay', IMG.procedure],
     ['RIRS (Retrograde Intrarenal Surgery)', 'General Surgery', 'Laser removal of kidney stones with a flexible telescope through the natural urinary passage — no cuts.', ['Kidney stones', 'Pain in the side or back', 'Blood in urine'], 'Under anaesthesia, a flexible telescope is passed up to the kidney through the urinary passage and the stone is broken into fine dust with a laser.', 'Most patients go home in a day. A temporary stent may be placed.', '1 day stay', IMG.procedure],
   ];
+  // A free Unsplash photo that matches each procedure (Biopsies keeps its own uploaded photo).
+  const TREATMENT_PHOTOS = {
+    'Laparoscopic Cholecystectomy': U('1619901399360-9c8a7d4e68ec'),
+    'Laparoscopic Appendectomy': U('1514416309827-bfb0cf433a2d'),
+    'Laparoscopic Hysterectomy': U('1758206523711-f20bb01033a5'),
+    'Laparoscopic Nephrectomy': U('1559757175-053139280de2'),
+    'Colon Surgery': U('1743767587738-ef68817838cf'),
+    'Hernia Repair': U('1769029174021-b305fa92f0ae'),
+    Mastectomy: U('1598885159329-9377168ac375'),
+    'Thyroid Surgery': U('1769029174099-30d43d3e86b1'),
+    'PCNL (Percutaneous Nephrolithotomy)': U('1715527498501-4eb81f7ce451'),
+    'RIRS (Retrograde Intrarenal Surgery)': U('1784864535284-fc27093e5863'),
+    'URSL (Ureteroscopic Lithotripsy)': U('1788851039430-97719f9a8376'),
+    'TURBT (Transurethral Resection of Bladder Tumour)': U('1784864144666-a2bffcc20a6f'),
+    'TURP (Transurethral Resection of the Prostate)': U('1784864144665-b1458bafa4c4'),
+    'OIU (Optical Internal Urethrotomy)': U('1784864624101-611116d9a0ae'),
+    'CLT (Cystolithotripsy)': U('1784256066763-465082ea6dc8'),
+  };
   const treatments = {};
   for (const [name, dept, shortDescription, symptoms, procedure, recovery, duration, image] of tData) {
-    treatments[name] = await Treatment.create({ name, department: D(dept), shortDescription, symptoms, procedure, recovery, duration, image });
+    treatments[name] = await Treatment.create({ name, department: D(dept), shortDescription, symptoms, procedure, recovery, duration, image: TREATMENT_PHOTOS[name] || image });
   }
   const T = (...names) => names.map((n) => treatments[n]._id);
 
