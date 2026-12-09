@@ -7,7 +7,7 @@ import { initials } from '../../lib/format.js';
  * URL is missing or broken (so dummy content never shows a broken icon).
  * While the picture downloads, its box shimmers.
  */
-export default function Img({ src, alt = '', width = 800, className = '', sizes, eager, label, fallbackName, ...rest }) {
+export default function Img({ src, alt = '', width = 800, className = '', sizes, eager, label, fallbackName, face, ...rest }) {
   const [broken, setBroken] = useState(false);
   const [loaded, setLoaded] = useState(false);
   if (!src || broken) {
@@ -26,8 +26,8 @@ export default function Img({ src, alt = '', width = 800, className = '', sizes,
   }
   return (
     <img
-      src={img(src, width)}
-      srcSet={srcSet(src)}
+      src={img(src, width, { face })}
+      srcSet={srcSet(src, face ? [160, 240, 400] : undefined, { face })}
       sizes={sizes || `(max-width: 768px) 100vw, ${width}px`}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}

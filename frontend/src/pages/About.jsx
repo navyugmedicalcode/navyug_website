@@ -91,7 +91,7 @@ export default function About() {
               {s.leadership.map((l) => (
                 <article key={l.name} className="flex gap-4 sm:gap-5">
                   <div className="h-20 w-20 shrink-0 sm:h-24 sm:w-24 overflow-hidden rounded-2xl" style={{ containerType: 'inline-size' }}>
-                    <Img src={l.photo} alt={l.name} width={240} fallbackName={l.name} className="h-full w-full" />
+                    <Img src={l.photo} alt={l.name} width={240} sizes="96px" face fallbackName={l.name} className="h-full w-full object-top" />
                   </div>
                   <div>
                     <h3 className="text-xl">{l.name}</h3>
