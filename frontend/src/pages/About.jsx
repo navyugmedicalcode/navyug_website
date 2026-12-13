@@ -29,8 +29,8 @@ export default function About() {
 
   return (
     <>
-      <Seo title="About us" description={a.intro} />
-      <PageHero image={a.image || 'about'} title={`About ${s.hospitalName}`} intro={a.intro} />
+      <Seo title="About us" description={a.intro} image={a.image} imageAlt={`${s.hospitalName} building, ${s.contact?.city || 'Basti'}`} />
+      <PageHero crumb="About us" image={a.image || 'about'} title={`About ${s.hospitalName}`} intro={a.intro} />
 
       <section className="section">
         <div className="container-x grid gap-10 sm:gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">

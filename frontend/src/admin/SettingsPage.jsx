@@ -116,7 +116,22 @@ const TABS = {
     fields: [
       { name: 'seo.metaTitle', label: 'Default page title', full: true },
       { name: 'seo.metaDescription', label: 'Default description', type: 'textarea', rows: 3 },
+      {
+        name: 'seo.shareImage',
+        label: 'Default share image',
+        type: 'image',
+        folder: 'seo',
+        full: true,
+        help: 'Shown when a page is shared on WhatsApp, Facebook, X or LinkedIn and has no photo of its own. Best size 1200 × 630 (wide). Leave empty to use the built-in image with the logo and hospital name.',
+      },
       { name: 'seo.gaId', label: 'Google Analytics ID', placeholder: 'G-XXXXXXX', help: 'Also set VITE_GA_ID in the frontend environment to load analytics' },
+      {
+        name: 'seo.googleVerification',
+        label: 'Google Search Console verification',
+        placeholder: '<meta name="google-site-verification" content="…" />',
+        full: true,
+        help: 'In Search Console choose "URL prefix", then the "HTML tag" method, and paste the tag (or just its code) here. Save, then press Verify in Search Console.',
+      },
     ],
   },
 };

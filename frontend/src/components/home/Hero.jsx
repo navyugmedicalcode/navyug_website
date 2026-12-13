@@ -6,13 +6,15 @@ import { Skeleton, SkeletonGroup, Spinner } from '../ui/States.jsx';
 import { useSite } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { api } from '../../lib/api.js';
+import { now as clockNow } from '../../lib/clock.js';
 import { DAYS_FULL, istToday, niceDate, safeHref, telHref, time12, weekdayOf } from '../../lib/format.js';
 
 /* ---------------- Live clock in India time ---------------- */
 function useIstNow() {
-  const get = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  const get = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(clockNow()));
   const [now, setNow] = useState(get);
   useEffect(() => {
+    setNow(get()); // the first render may have used the server's render time (see lib/clock.js)
     const id = setInterval(() => setNow(get()), 20_000);
     return () => clearInterval(id);
   }, []);
@@ -242,6 +244,14 @@ export default function Hero({ banners = [], opd }) {
   const { t } = useT();
   const [idx, setIdx] = useState(0);
   const slides = banners.length ? banners : [{ _id: 'x', image: settings.about?.image, title: settings.hospitalName }];
+  // Only the first slide's photo is part of the page load; the others download once the page has loaded.
+  const [allSlides, setAllSlides] = useState(false);
+  useEffect(() => {
+    if (document.readyState === 'complete') return setAllSlides(true);
+    const onLoad = () => setAllSlides(true);
+    window.addEventListener('load', onLoad);
+    return () => window.removeEventListener('load', onLoad);
+  }, []);
 
   useEffect(() => {
     if (slides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -254,8 +264,8 @@ export default function Hero({ banners = [], opd }) {
 
   return (
     <section className="relative isolate overflow-hidden bg-navy-950">
-      {slides.map((b, i) => (
-        <Img key={b._id} src={b.image} alt="" width={1800} sizes="100vw" eager={i === 0} className={`absolute inset-0 -z-10 h-full w-full transition-opacity duration-[1400ms] ${i === idx % slides.length ? 'opacity-100' : 'opacity-0'}`} />
+      {slides.map((b, i) => (i === 0 || allSlides) && (
+        <Img key={b._id} src={b.image} alt={b.title || settings.hospitalName} width={1800} sizes="100vw" eco eager={i === 0} className={`absolute inset-0 -z-10 h-full w-full transition-opacity duration-[1400ms] ${i === idx % slides.length ? 'opacity-100' : 'opacity-0'}`} />
       ))}
       <div className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgb(11_20_66/0.96)_0%,rgb(11_20_66/0.88)_45%,rgb(11_20_66/0.55)_100%)]" />
 

@@ -418,22 +418,39 @@ router.get('/faqs', async (_req, res) => {
   res.json(await Faq.find({ active: true }).sort('category order').lean());
 });
 
-/* Dynamic sitemap */
+/* Pages for the sitemap */
+
+// Records with their own public page: when each last changed, plus the name, one-line summary and
+// photo the website uses for image entries in /sitemap.xml and the notes in /llms.txt.
+async function sitemapRecords() {
+  const pick = (Model, fields, sort = 'order name') =>
+    Model.find({ active: true }).select(`slug updatedAt ${fields} -_id`).sort(sort).lean();
+  const dept = { path: 'department', select: 'name -_id' };
+  const [departments, doctors, treatments, posts] = await Promise.all([
+    pick(Department, 'name shortDescription image'),
+    pick(Doctor, 'name photo designation qualification specialisation experience department').populate(dept),
+    pick(Treatment, 'name shortDescription image department').populate(dept),
+    pick(BlogPost, 'title excerpt coverImage category publishedAt', '-publishedAt'),
+  ]);
+  return { departments, doctors, treatments, posts };
+}
+
+// The website builds /sitemap.xml and /llms.txt from this (frontend/src/seo-files.js), with its own address.
+router.get('/sitemap', async (_req, res) => {
+  res.json(await sitemapRecords());
+});
+
+// Older XML version on the API's own address; the website's /sitemap.xml is the one to give Google.
 router.get('/sitemap.xml', async (_req, res) => {
   const base = env.siteUrl;
-  const statics = ['', 'about', 'departments', 'treatments', 'equipment', 'doctors', 'appointment', 'medicines', 'gallery', 'blog', 'faq', 'contact', 'privacy-policy', 'terms', 'disclaimer'];
-  const [depts, docs, treats, posts] = await Promise.all([
-    Department.find({ active: true }).select('slug updatedAt').lean(),
-    Doctor.find({ active: true }).select('slug updatedAt').lean(),
-    Treatment.find({ active: true }).select('slug updatedAt').lean(),
-    BlogPost.find({ active: true }).select('slug updatedAt').lean(),
-  ]);
+  const statics = ['', 'about', 'departments', 'treatments', 'equipment', 'doctors', 'appointment', 'medicines', 'gallery', 'blog', 'insurance', 'feedback', 'faq', 'contact', 'privacy-policy', 'terms', 'disclaimer'];
+  const { departments, doctors, treatments, posts } = await sitemapRecords();
   const url = (loc, d) => `<url><loc>${base}/${loc}</loc>${d ? `<lastmod>${new Date(d).toISOString().slice(0, 10)}</lastmod>` : ''}</url>`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[
     ...statics.map((s) => url(s)),
-    ...depts.map((d) => url(`departments/${d.slug}`, d.updatedAt)),
-    ...docs.map((d) => url(`doctors/${d.slug}`, d.updatedAt)),
-    ...treats.map((d) => url(`treatments/${d.slug}`, d.updatedAt)),
+    ...departments.map((d) => url(`departments/${d.slug}`, d.updatedAt)),
+    ...doctors.map((d) => url(`doctors/${d.slug}`, d.updatedAt)),
+    ...treatments.map((d) => url(`treatments/${d.slug}`, d.updatedAt)),
     ...posts.map((d) => url(`blog/${d.slug}`, d.updatedAt)),
   ].join('')}</urlset>`;
   res.type('application/xml').send(xml);

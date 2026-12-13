@@ -48,7 +48,19 @@ router.use('/banners', crudRouter(Banner, { searchFields: ['title'], sort: 'orde
 router.use('/testimonials', crudRouter(Testimonial, { searchFields: ['name', 'message', 'treatment', 'location'], filters: ['source'], filterValue: { source: (v) => (v === 'admin' ? { $ne: 'patient' } : v) }, sort: 'order -createdAt', publicRead: false, readRoles: ROLE.CONTENT }));
 router.use(
   '/blog',
-  crudRouter(BlogPost, { searchFields: ['title', 'excerpt', 'tags'], filters: ['category'], sort: '-publishedAt', deleteRoles: ROLE.CONTENT })
+  crudRouter(BlogPost, {
+    searchFields: ['title', 'excerpt', 'tags'],
+    filters: ['category', 'authorDoctor'],
+    sort: '-publishedAt',
+    deleteRoles: ROLE.CONTENT,
+    // What the post page's author box shows; a doctor who is no longer listed is left out.
+    populate: {
+      path: 'authorDoctor',
+      select: 'name slug photo designation qualification specialisation experience about department',
+      match: { active: true },
+      populate: { path: 'department', select: 'name slug' },
+    },
+  })
 );
 router.use('/announcements', crudRouter(Announcement, { searchFields: ['title', 'message'], sort: '-createdAt', deleteRoles: ROLE.CONTENT }));
 router.use('/gallery', crudRouter(GalleryItem, { searchFields: ['title', 'category'], filters: ['category', 'type'], sort: 'order -createdAt', deleteRoles: ROLE.CONTENT }));

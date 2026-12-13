@@ -45,7 +45,7 @@ export default function Gallery() {
             <div className="columns-2 gap-4 md:columns-3 [&>*]:mb-4">
               {list.map((g, i) => (
                 <button key={g._id} type="button" onClick={() => setOpen(i)} className="group relative block w-full break-inside-avoid overflow-hidden rounded-2xl text-left">
-                  <Img src={g.type === 'video' ? g.thumbnail || (youtubeId(g.url) && `https://img.youtube.com/vi/${youtubeId(g.url)}/hqdefault.jpg`) : g.url} alt={g.title || ''} width={700} className={`w-full transition-transform duration-500 group-hover:scale-[1.03] ${i % 3 === 0 ? 'aspect-[3/4]' : 'aspect-[4/3]'}`} label={g.title} />
+                  <Img src={g.type === 'video' ? g.thumbnail || (youtubeId(g.url) && `https://img.youtube.com/vi/${youtubeId(g.url)}/hqdefault.jpg`) : g.url} alt={g.title || 'Photo from Navyug Medical Center'} width={700} className={`w-full transition-transform duration-500 group-hover:scale-[1.03] ${i % 3 === 0 ? 'aspect-[3/4]' : 'aspect-[4/3]'}`} label={g.title} />
                   {g.type === 'video' && (
                     <span className="absolute inset-0 grid place-items-center bg-navy-950/25">
                       <span className="grid h-14 w-14 place-items-center rounded-full bg-white/95 text-navy-900">
@@ -82,7 +82,7 @@ export default function Gallery() {
             ) : cur.type === 'video' ? (
               <video src={cur.url} controls autoPlay className="max-h-[80vh] rounded-xl" />
             ) : (
-              <img src={img(cur.url, 1600)} alt={cur.title || ''} className="max-h-[82vh] w-auto rounded-xl object-contain" />
+              <img src={img(cur.url, 1600, { format: 'webp' })} alt={cur.title || 'Photo from Navyug Medical Center'} className="max-h-[82vh] w-auto rounded-xl object-contain" />
             )}
             {cur.title && <figcaption className="mt-3 text-center text-white/85">{cur.title}</figcaption>}
           </figure>

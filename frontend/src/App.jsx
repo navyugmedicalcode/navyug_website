@@ -1,61 +1,92 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { matchRoutes, useRoutes } from 'react-router-dom';
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import { Loading } from './components/ui/States.jsx';
 import Home from './pages/Home.jsx';
 
-const About = lazy(() => import('./pages/About.jsx'));
-const Departments = lazy(() => import('./pages/Departments.jsx'));
-const DepartmentDetail = lazy(() => import('./pages/DepartmentDetail.jsx'));
-const Doctors = lazy(() => import('./pages/Doctors.jsx'));
-const DoctorDetail = lazy(() => import('./pages/DoctorDetail.jsx'));
-const Treatments = lazy(() => import('./pages/Treatments.jsx'));
-const TreatmentDetail = lazy(() => import('./pages/TreatmentDetail.jsx'));
-const Equipment = lazy(() => import('./pages/Equipment.jsx'));
-const Appointment = lazy(() => import('./pages/Appointment.jsx'));
-const Medicines = lazy(() => import('./pages/Medicines.jsx'));
-const Contact = lazy(() => import('./pages/Contact.jsx'));
-const Gallery = lazy(() => import('./pages/Gallery.jsx'));
-const Blog = lazy(() => import('./pages/Blog.jsx'));
-const BlogPost = lazy(() => import('./pages/BlogPost.jsx'));
-const Faq = lazy(() => import('./pages/Faq.jsx'));
-const Insurance = lazy(() => import('./pages/Insurance.jsx'));
-const Feedback = lazy(() => import('./pages/Feedback.jsx'));
-const Legal = lazy(() => import('./pages/Legal.jsx'));
-const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+/**
+ * A page whose code downloads on demand. `preload()` fetches it ahead of time: the browser does this
+ * for the current URL before attaching React to the server-rendered HTML (main.jsx), so the page
+ * hydrates in one pass instead of waiting for its code while the rest of the app is already live.
+ */
+function page(load) {
+  let Loaded = null;
+  const remember = (m) => {
+    Loaded = m.default;
+    return m;
+  };
+  const Lazy = lazy(() => load().then(remember));
+  function Page(props) {
+    const Component = Loaded || Lazy;
+    return <Component {...props} />;
+  }
+  Page.preload = () => load().then(remember);
+  return Page;
+}
+
+const About = page(() => import('./pages/About.jsx'));
+const Departments = page(() => import('./pages/Departments.jsx'));
+const DepartmentDetail = page(() => import('./pages/DepartmentDetail.jsx'));
+const Doctors = page(() => import('./pages/Doctors.jsx'));
+const DoctorDetail = page(() => import('./pages/DoctorDetail.jsx'));
+const Treatments = page(() => import('./pages/Treatments.jsx'));
+const TreatmentDetail = page(() => import('./pages/TreatmentDetail.jsx'));
+const Equipment = page(() => import('./pages/Equipment.jsx'));
+const Appointment = page(() => import('./pages/Appointment.jsx'));
+const Medicines = page(() => import('./pages/Medicines.jsx'));
+const Contact = page(() => import('./pages/Contact.jsx'));
+const Gallery = page(() => import('./pages/Gallery.jsx'));
+const Blog = page(() => import('./pages/Blog.jsx'));
+const BlogPost = page(() => import('./pages/BlogPost.jsx'));
+const Faq = page(() => import('./pages/Faq.jsx'));
+const Insurance = page(() => import('./pages/Insurance.jsx'));
+const Feedback = page(() => import('./pages/Feedback.jsx'));
+const Legal = page(() => import('./pages/Legal.jsx'));
+const NotFound = page(() => import('./pages/NotFound.jsx'));
 
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'));
 
+const route = (path, Page, props) => ({ ...(path ? { path } : { index: true }), element: <Page {...props} />, preload: Page.preload });
+
+const routes = [
+  { path: '/admin/*', element: <AdminApp /> },
+  {
+    element: <PublicLayout />,
+    children: [
+      route(null, Home),
+      route('about', About),
+      route('departments', Departments),
+      route('departments/:slug', DepartmentDetail),
+      route('doctors', Doctors),
+      route('doctors/:slug', DoctorDetail),
+      route('treatments', Treatments),
+      route('treatments/:slug', TreatmentDetail),
+      route('equipment', Equipment),
+      route('appointment', Appointment),
+      route('medicines', Medicines),
+      route('contact', Contact),
+      route('gallery', Gallery),
+      route('blog', Blog),
+      route('blog/:slug', BlogPost),
+      route('faq', Faq),
+      route('insurance', Insurance),
+      route('feedback', Feedback),
+      route('privacy-policy', Legal, { page: 'privacy' }),
+      route('terms', Legal, { page: 'terms' }),
+      route('disclaimer', Legal, { page: 'disclaimer' }),
+      route('*', NotFound),
+    ],
+  },
+];
+
+/** Public pages with a fixed address ("/", "/about", …), for the sitemap. */
+export const staticPaths = routes[1].children.filter((r) => r.index || !/[:*]/.test(r.path)).map((r) => (r.index ? '/' : `/${r.path}`));
+
+/** Download the code of the page at `pathname`. */
+export function preloadPage(pathname) {
+  return Promise.all((matchRoutes(routes, pathname) || []).map((m) => m.route.preload?.()));
+}
+
 export default function App() {
-  return (
-    <Suspense fallback={<Loading className="min-h-screen" />}>
-      <Routes>
-        <Route path="/admin/*" element={<AdminApp />} />
-        <Route element={<PublicLayout />}>
-          <Route index element={<Home />} />
-          <Route path="about" element={<About />} />
-          <Route path="departments" element={<Departments />} />
-          <Route path="departments/:slug" element={<DepartmentDetail />} />
-          <Route path="doctors" element={<Doctors />} />
-          <Route path="doctors/:slug" element={<DoctorDetail />} />
-          <Route path="treatments" element={<Treatments />} />
-          <Route path="treatments/:slug" element={<TreatmentDetail />} />
-          <Route path="equipment" element={<Equipment />} />
-          <Route path="appointment" element={<Appointment />} />
-          <Route path="medicines" element={<Medicines />} />
-          <Route path="contact" element={<Contact />} />
-          <Route path="gallery" element={<Gallery />} />
-          <Route path="blog" element={<Blog />} />
-          <Route path="blog/:slug" element={<BlogPost />} />
-          <Route path="faq" element={<Faq />} />
-          <Route path="insurance" element={<Insurance />} />
-          <Route path="feedback" element={<Feedback />} />
-          <Route path="privacy-policy" element={<Legal page="privacy" />} />
-          <Route path="terms" element={<Legal page="terms" />} />
-          <Route path="disclaimer" element={<Legal page="disclaimer" />} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
-    </Suspense>
-  );
+  return <Suspense fallback={<Loading className="min-h-screen" />}>{useRoutes(routes)}</Suspense>;
 }

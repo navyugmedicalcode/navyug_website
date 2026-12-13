@@ -20,7 +20,7 @@ export default function Faq() {
         description="Answers to common questions about appointments, emergency, cashless insurance, TPA, billing and visiting hours at Navyug Medical Center."
         jsonLd={faqs.data && { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.data.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }}
       />
-      <PageHero image="faq" title="Frequently asked questions" intro="Answers to what patients ask us most, and how cashless treatment works at our hospital." />
+      <PageHero crumb="FAQ" image="faq" title="Frequently asked questions" intro="Answers to what patients ask us most, and how cashless treatment works at our hospital." />
 
       <section className="section !pt-12">
         <div className="container-x grid gap-10 sm:gap-12 lg:grid-cols-[1fr_22rem]">

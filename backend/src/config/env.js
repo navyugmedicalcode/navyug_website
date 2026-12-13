@@ -11,6 +11,9 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   clientUrls: list(process.env.CLIENT_URL || 'http://localhost:5173'),
   siteUrl: (process.env.SITE_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  // Optional shared secret: the website's server-side renderer sends it so its API calls are not
+  // rate-limited (they all come from Vercel's few addresses). Same value as SSR_API_KEY on the frontend.
+  ssrApiKey: process.env.SSR_API_KEY || '',
   admin: {
     name: process.env.ADMIN_NAME || 'Hospital Admin',
     email: (process.env.ADMIN_EMAIL || '').toLowerCase(),

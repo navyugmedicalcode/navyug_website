@@ -7,11 +7,13 @@ import DoctorCard from '../components/ui/DoctorCard.jsx';
 import { DetailSkeleton, ErrorState } from '../components/ui/States.jsx';
 import NotFound from './NotFound.jsx';
 import { useFetch } from '../lib/useFetch.js';
+import { useSite } from '../lib/site.jsx';
 import { useT } from '../lib/i18n.jsx';
 
 export default function TreatmentDetail() {
   const { slug } = useParams();
   const { t } = useT();
+  const { settings } = useSite();
   const { data: tr, error, loading, reload } = useFetch(`/public/treatments/${slug}`);
   if (loading && !tr) return <DetailSkeleton />;
   if (error?.status === 404) return <NotFound />;
@@ -20,8 +22,8 @@ export default function TreatmentDetail() {
 
   return (
     <>
-      <Seo title={tr.name} description={tr.shortDescription} image={tr.image} jsonLd={{ '@context': 'https://schema.org', '@type': 'MedicalProcedure', name: tr.name, description: tr.shortDescription }} />
-      <PageHero image={tr.image} title={tr.name} intro={tr.shortDescription}>
+      <Seo title={tr.name} description={tr.shortDescription} more={`${tr.name} at ${settings.hospitalName}, Basti: how it is done, recovery and how to book.`} image={tr.image} jsonLd={{ '@context': 'https://schema.org', '@type': 'MedicalProcedure', name: tr.name, description: tr.shortDescription }} />
+      <PageHero image={tr.image} title={tr.name} intro={tr.shortDescription} crumbs={[{ label: 'Treatments', to: '/treatments' }]}>
         <div className="mt-6 flex flex-wrap gap-3">
           {tr.department && (
             <Link to={`/departments/${tr.department.slug}`} className="chip bg-white/10 px-3 py-1.5 text-sm text-white ring-1 ring-white/25 hover:bg-white/20">

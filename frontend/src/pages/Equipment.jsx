@@ -11,7 +11,7 @@ export default function Equipment() {
   return (
     <>
       <Seo title="Medical equipment" description="Diagnostic and treatment equipment at Navyug Medical Center: MRI, CT scan, X-ray, ultrasound, ECG and C-arm." />
-      <PageHero compact image="equipment" title="Medical equipment and machines" intro="The machines we use for diagnosis and treatment, what each one does, and which treatments rely on it." />
+      <PageHero crumb="Equipment" compact image="equipment" title="Medical equipment and machines" intro="The machines we use for diagnosis and treatment, what each one does, and which treatments rely on it." />
       <section className="section">
         <div className="container-x">
           {error && <ErrorState error={error} onRetry={reload} />}

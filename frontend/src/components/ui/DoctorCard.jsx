@@ -27,7 +27,11 @@ export default function DoctorCard({ doctor, compact, row }) {
   return (
     <article className={`group relative flex h-full overflow-hidden rounded-[var(--radius-panel)] border border-line bg-white ${row ? 'flex-row sm:flex-col' : 'flex-col'}`}>
       <Link to={profile} className={`relative block overflow-hidden bg-navy-50 ${row ? 'w-[6.75rem] shrink-0 sm:aspect-square sm:w-auto' : 'aspect-square'}`} style={{ containerType: 'inline-size' }} tabIndex={-1} aria-hidden="true">
-        <Img src={doctor.photo} alt="" width={600} fallbackName={doctor.name} className={`h-full w-full object-top ${row ? 'absolute inset-0 sm:static' : ''}`} />
+        <Img
+          src={doctor.photo}
+          width={360}
+          sizes={row ? '(max-width: 639px) 108px, (max-width: 1023px) 45vw, 340px' : '(max-width: 639px) 75vw, (max-width: 1023px) 45vw, 340px'}
+          fallbackName={doctor.name} className={`h-full w-full object-top ${row ? 'absolute inset-0 sm:static' : ''}`} />
         {line && (
           <span className={`absolute bottom-3 left-3 right-3 ${row ? 'hidden sm:flex' : 'flex'} items-center gap-2 rounded-full px-3 py-1.5 text-[0.8rem] font-semibold shadow-[0_6px_18px_-6px_rgb(16_26_82/0.35)] ${PILL[next.state]}`}>
             {next.state === 'in' ? <span className="live-dot h-2 w-2 shrink-0 rounded-full bg-white text-white" /> : <CalendarClock className="h-4 w-4 shrink-0 text-navy-400" />}

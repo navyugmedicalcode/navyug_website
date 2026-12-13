@@ -1,8 +1,9 @@
 import { DAYS, istToday, time12, weekdayOf } from './format.js';
+import { now as clockNow } from './clock.js';
 
 /** Current time in India as "HH:MM". */
 export function istClock() {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(clockNow()));
 }
 
 const ymd = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);

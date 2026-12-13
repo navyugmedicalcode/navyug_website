@@ -4,6 +4,7 @@ import { useSite, fullAddress } from '../../lib/site.jsx';
 import { useT } from '../../lib/i18n.jsx';
 import { safeHref, telHref } from '../../lib/format.js';
 import { SocialLinks } from '../ui/Social.jsx';
+import logoSmall from '../../assets/logo-96.webp';
 import { Rays } from '../ui/PageHero.jsx';
 
 /** A titled group: folds into a tap-to-open row on phones, plain heading and list from md up. */
@@ -54,7 +55,7 @@ export default function Footer() {
       <div className="container-x relative grid gap-y-0 py-10 md:grid-cols-2 md:gap-12 md:py-16 lg:grid-cols-12">
         <div className="pb-6 md:pb-0 lg:col-span-4">
           <Link to="/" className="flex items-center gap-3">
-            <img src="/logo-192.png" alt="" width="56" height="56" className="h-14 w-14" />
+            <img src={logoSmall} alt={`${settings.hospitalName} logo`} width="56" height="56" className="h-14 w-14" />
             <span>
               <span className="block font-display text-2xl font-bold text-white">Navyug</span>
               <span className="block text-sm font-semibold tracking-[0.08em] text-white/70">Medical Center</span>

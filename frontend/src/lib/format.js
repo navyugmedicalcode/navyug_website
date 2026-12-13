@@ -1,3 +1,5 @@
+import { now } from './clock.js';
+
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -16,7 +18,7 @@ export function range12(a, b) {
 
 /** YYYY-MM-DD today in India time. */
 export function istToday(offsetDays = 0) {
-  const d = new Date(Date.now() + offsetDays * 864e5);
+  const d = new Date(now() + offsetDays * 864e5);
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 

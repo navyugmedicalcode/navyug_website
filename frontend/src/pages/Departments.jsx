@@ -15,7 +15,7 @@ export default function Departments() {
   return (
     <>
       <Seo title="Departments & services" description="All departments at Navyug Medical Center: general surgery, orthopaedics, obstetrics & gynaecology, paediatrics and radiology." />
-      <PageHero compact image="departments" title={t('home.departments')} intro="Each department is led by experienced consultants and supported by our laboratory, radiology and 24×7 emergency teams." />
+      <PageHero crumb="Departments" compact image="departments" title={t('home.departments')} intro="Each department is led by experienced consultants and supported by our laboratory, radiology and 24×7 emergency teams." />
       <section className="section">
         <div className="container-x">
           {error && <ErrorState error={error} onRetry={reload} />}
@@ -40,7 +40,7 @@ export default function Departments() {
               : items.map((d) => (
                   <article key={d._id} className="group relative grid grid-cols-[5.5rem_1fr] items-start gap-x-4 rounded-2xl border border-line p-3 active:bg-mist sm:block sm:rounded-none sm:border-0 sm:p-0 sm:active:bg-transparent">
                     <Link to={`/departments/${d.slug}`} className="relative row-span-3 block overflow-hidden rounded-xl sm:rounded-[var(--radius-panel)]" tabIndex={-1} aria-hidden="true">
-                      <Img src={d.image} alt="" width={700} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03] sm:aspect-[16/10]" label={d.name} />
+                      <Img src={d.image} width={700} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03] sm:aspect-[16/10]" label={d.name} />
                       <span className="absolute bottom-1.5 left-1.5 grid h-8 w-8 place-items-center rounded-lg bg-white text-navy-700 shadow sm:bottom-3 sm:left-3 sm:h-12 sm:w-12 sm:rounded-xl">
                         <DynIcon name={d.icon} className="h-4 w-4 sm:h-6 sm:w-6" strokeWidth={1.7} />
                       </span>

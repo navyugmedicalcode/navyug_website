@@ -161,7 +161,7 @@ export default function Insurance() {
         title="Insurance, TPA and cashless treatment"
         description="Check if your health insurance, TPA or government scheme is accepted at Navyug Medical Center, how cashless admission works and what documents to bring."
       />
-      <PageHero image="insurance"
+      <PageHero crumb="Insurance & TPA" image="insurance"
         title="Is my insurance accepted here?"
         intro="Type the name on your health card. Cashless treatment is available with every insurer, TPA and scheme on this page unless it says otherwise."
        

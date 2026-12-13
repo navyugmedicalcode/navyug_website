@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom';
 import Seo from '../components/ui/Seo.jsx';
 import { HeroSearch } from '../components/home/Hero.jsx';
+import { useSsr } from '../lib/ssr.js';
 
 export default function NotFound() {
+  // Server-side rendering answers with HTTP 404, so Google drops dead links instead of indexing them.
+  const ssr = useSsr();
+  if (ssr) ssr.status = 404;
   return (
     <section className="section">
       <Seo title="Page not found" noindex />

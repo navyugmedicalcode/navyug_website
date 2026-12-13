@@ -24,8 +24,9 @@ export default function DepartmentDetail() {
 
   return (
     <>
-      <Seo title={d.name} description={d.shortDescription} image={d.image} jsonLd={{ '@context': 'https://schema.org', '@type': 'MedicalSpecialty', name: d.name, description: d.shortDescription }} />
+      <Seo title={d.name} description={d.shortDescription} more={`${d.name} doctors, treatments and OPD timings at ${settings.hospitalName}, Malviya Road, Basti.`} image={d.image} jsonLd={{ '@context': 'https://schema.org', '@type': 'MedicalSpecialty', name: d.name, description: d.shortDescription }} />
       <PageHero image={d.image}
+        crumbs={[{ label: 'Departments', to: '/departments' }]}
         title={d.name}
         intro={d.shortDescription}
        

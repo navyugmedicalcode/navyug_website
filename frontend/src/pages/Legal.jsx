@@ -50,7 +50,7 @@ export default function Legal({ page }) {
   const p = content(settings.hospitalName, settings.contact)[page];
   return (
     <>
-      <Seo title={p.title} />
+      <Seo title={p.title} description={p.intro} more={`Read the ${p.title.toLowerCase()} of ${settings.hospitalName}, Malviya Road, Basti, Uttar Pradesh.`} />
       <PageHero title={p.title} intro={p.intro} />
       <section className="section !pt-12">
         <div className="container-x max-w-3xl">

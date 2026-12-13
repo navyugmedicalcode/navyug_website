@@ -1,5 +1,7 @@
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { HttpError } from './error.js';
 
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -41,19 +43,30 @@ export const noStoreForStaff = (req, res, next) => {
   next();
 };
 
-const limiter = (windowMin, max, message) =>
+/** A request from the website's own server-side renderer (it sends SSR_API_KEY; see config/env.js). */
+export function isRenderer(req) {
+  const sent = req.get('x-ssr-key');
+  if (!env.ssrApiKey || !sent) return false;
+  const a = Buffer.from(sent);
+  const b = Buffer.from(env.ssrApiKey);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+const limiter = (windowMin, max, message, { skip } = {}) =>
   rateLimit({
     windowMs: windowMin * 60 * 1000,
     limit: max,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { message },
+    skip,
   });
 
 export const loginLimiter = limiter(15, 10, 'Too many login attempts. Please wait 15 minutes and try again.');
 export const formLimiter = limiter(10, 8, 'Too many submissions from this device. Please wait a few minutes or call us.');
 export const passwordLimiter = limiter(15, 10, 'Too many password attempts. Please wait 15 minutes and try again.');
-export const apiLimiter = limiter(1, 300, 'Too many requests. Please slow down.');
+// Page rendering for visitors and Google goes through the renderer, which is exempt from this general limit.
+export const apiLimiter = limiter(1, 300, 'Too many requests. Please slow down.', { skip: isRenderer });
 
 // Vercel serverless bodies are capped at ~4.5 MB, so keep uploads under 4 MB.
 const MAX = 4 * 1024 * 1024;

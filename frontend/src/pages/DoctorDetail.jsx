@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { CalendarDays, Check, GraduationCap, IndianRupee, Languages, Briefcase, AlertTriangle } from 'lucide-react';
 import Seo from '../components/ui/Seo.jsx';
+import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
 import Img from '../components/ui/Img.jsx';
 import Timetable from '../components/ui/Timetable.jsx';
 import { DetailSkeleton, ErrorState } from '../components/ui/States.jsx';
@@ -14,6 +15,8 @@ export default function DoctorDetail() {
   const { slug } = useParams();
   const { t } = useT();
   const { data: d, error, loading, reload } = useFetch(`/public/doctors/${slug}`);
+  // Health articles this doctor wrote or reviewed (blog posts link back here from their author box).
+  const posts = useFetch(d?._id ? '/blog' : null, { params: { authorDoctor: d?._id, limit: 3 } });
   if (loading && !d) return <DetailSkeleton portrait />;
   if (error?.status === 404) return <NotFound />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -30,14 +33,27 @@ export default function DoctorDetail() {
     <>
       <Seo
         title={`${d.name}, ${d.specialisation || d.department?.name || 'Doctor'}`}
-        description={`${d.name} (${d.qualification}) — ${d.specialisation}. ${d.experience} years of experience. See OPD timings and book an appointment.`}
+        description={[
+          `${d.name}${d.qualification ? ` (${d.qualification})` : ''}`,
+          [d.designation, d.specialisation || d.department?.name].filter(Boolean).join(', '),
+          d.experience ? `${d.experience} years of experience` : '',
+        ]
+          .filter(Boolean)
+          .join(', ')
+          .concat('. See OPD timings and book an appointment at Navyug Medical Center, Basti.')}
         image={d.photo}
+        face
+        imageAlt={`${d.name}, ${d.specialisation || d.department?.name || 'doctor'} at Navyug Medical Center`}
+        type="profile"
         jsonLd={{ '@context': 'https://schema.org', '@type': 'Physician', name: d.name, medicalSpecialty: d.specialisation, image: d.photo }}
       />
       <section className="relative isolate overflow-hidden bg-navy-950 text-white">
         <Rays className="pointer-events-none absolute -bottom-24 -right-16 -z-10 h-[30rem] w-[30rem] text-white/[0.06]" />
+        <div className="container-x relative pt-5 sm:pt-7">
+          <Breadcrumbs dark items={[{ label: 'Doctors', to: '/doctors' }]} current={d.name} />
+        </div>
         {/* Phones: small portrait beside the name, like a profile screen. md+: tall portrait on the left. */}
-        <div className="container-x relative grid grid-cols-[6.5rem_1fr] items-center gap-x-4 gap-y-6 py-8 md:grid-cols-[18rem_1fr] md:grid-rows-[1fr_auto] md:gap-x-10 md:gap-y-0 md:py-12 lg:py-16">
+        <div className="container-x relative grid grid-cols-[6.5rem_1fr] items-center gap-x-4 gap-y-6 pb-8 pt-5 md:grid-cols-[18rem_1fr] md:grid-rows-[1fr_auto] md:gap-x-10 md:gap-y-0 md:pb-12 md:pt-8 lg:pb-16 lg:pt-10">
           <div className="aspect-[4/4.6] overflow-hidden rounded-2xl bg-navy-800 ring-1 ring-white/10 md:row-span-2 md:self-end md:rounded-[var(--radius-panel)]" style={{ containerType: 'inline-size' }}>
             <Img src={d.photo} alt={d.name} width={600} eager fallbackName={d.name} className="h-full w-full object-top" />
           </div>
@@ -130,6 +146,27 @@ export default function DoctorDetail() {
           </div>
         </div>
       </section>
+
+      {posts.data?.items?.length > 0 && (
+        <section aria-labelledby="doctor-posts" className="section">
+          <div className="container-x">
+            <h2 id="doctor-posts" className="h-section">
+              Articles by {d.name}
+            </h2>
+            <ul className="mt-6 grid gap-4 sm:mt-8 sm:grid-cols-3">
+              {posts.data.items.map((x) => (
+                <li key={x._id}>
+                  <Link to={`/blog/${x.slug}`} className="block h-full rounded-[var(--radius-panel)] border border-line bg-white p-5 hover:border-navy-300">
+                    <span className="block text-sm font-semibold text-marigold-deep">{x.category}</span>
+                    <span className="mt-1 block font-display text-lg font-semibold leading-snug text-navy-900">{x.title}</span>
+                    <span className="mt-2 block text-sm text-muted">{niceDate(x.publishedAt)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
     </>
   );
 }

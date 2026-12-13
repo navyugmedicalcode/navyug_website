@@ -60,7 +60,7 @@ function DoctorRow({ d, selected, onPick }) {
       >
         <span className="flex items-start gap-3.5 pr-7">
           <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-navy-50" style={{ containerType: 'inline-size' }}>
-            <Img src={d.photo} alt="" width={160} fallbackName={d.name} className="h-full w-full object-top" />
+            <Img src={d.photo} width={160} fallbackName={d.name} className="h-full w-full object-top" />
           </span>
           <span className="min-w-0">
             <span className="block font-semibold leading-snug text-navy-900">{d.name}</span>
@@ -212,7 +212,7 @@ function Summary({ doctor, deptName, date, slot, onChange, compact }) {
     <div className="overflow-hidden rounded-[var(--radius-panel)] border border-line bg-white">
       <div className="flex items-center gap-4 border-b border-line p-5">
         <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-navy-50" style={{ containerType: 'inline-size' }}>
-          {doctor ? <Img src={doctor.photo} alt="" width={160} fallbackName={doctor.name} className="h-full w-full object-top" /> : <span className="grid h-full w-full place-items-center text-navy-300"><UserRound className="h-6 w-6" /></span>}
+          {doctor ? <Img src={doctor.photo} width={160} fallbackName={doctor.name} className="h-full w-full object-top" /> : <span className="grid h-full w-full place-items-center text-navy-300"><UserRound className="h-6 w-6" /></span>}
         </span>
         <div className="min-w-0">
           <h2 className="font-display text-lg font-semibold leading-tight">Your appointment</h2>
@@ -396,7 +396,7 @@ export default function Appointment() {
   return (
     <>
       <Seo title="Book an appointment" description="Book an OPD appointment at Navyug Medical Center online: choose a department, doctor, date and time slot." />
-      <PageHero image="appointment" compact title="Book an appointment" intro="Three short steps. We call you to confirm before your visit." />
+      <PageHero crumb="Book appointment" image="appointment" compact title="Book an appointment" intro="Three short steps. We call you to confirm before your visit." />
 
       <section className="section !pt-8">
         <div className="container-x grid gap-8 lg:grid-cols-[1fr_21rem] lg:gap-10">

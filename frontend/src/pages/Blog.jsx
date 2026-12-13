@@ -17,7 +17,7 @@ export default function Blog() {
   return (
     <>
       <Seo title="Health blog, news & announcements" description="Health tips from Navyug Medical Center doctors, hospital news and announcements." />
-      <PageHero compact image="blog" title="Health tips and news" intro="Practical advice from our doctors, and the latest news from the hospital." />
+      <PageHero crumb="Health blog" compact image="blog" title="Health tips and news" intro="Practical advice from our doctors, and the latest news from the hospital." />
       <section className="section !pt-6 sm:!pt-10">
         <div className="container-x">
           <div className="scrollbar-none -mx-5 mb-6 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:mb-10 sm:flex-wrap sm:px-0">
@@ -43,7 +43,7 @@ export default function Blog() {
                 // Phones: the newest post gets a full-width photo, the rest are compact rows.
                 <article key={p._id} className={i === 0 ? '' : 'grid grid-cols-[6.5rem_1fr] items-start gap-4 border-t border-line pt-6 sm:block sm:border-0 sm:pt-0'}>
                   <Link to={`/blog/${p.slug}`} className={`block overflow-hidden ${i === 0 ? 'rounded-[var(--radius-panel)]' : 'row-span-3 rounded-xl sm:rounded-[var(--radius-panel)]'}`}>
-                    <Img src={p.coverImage} alt="" width={700} className={`w-full transition-transform duration-500 hover:scale-[1.02] ${i === 0 ? 'aspect-[16/10]' : 'aspect-square sm:aspect-[16/10]'}`} label={p.title} />
+                    <Img src={p.coverImage} width={700} className={`w-full transition-transform duration-500 hover:scale-[1.02] ${i === 0 ? 'aspect-[16/10]' : 'aspect-square sm:aspect-[16/10]'}`} label={p.title} />
                   </Link>
                   <p className={`text-[0.8rem] text-muted sm:mt-4 sm:text-sm ${i === 0 ? 'mt-4' : ''}`}>
                     <span className="font-semibold text-marigold-deep">{p.category}</span>

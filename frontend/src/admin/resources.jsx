@@ -341,13 +341,20 @@ export const RESOURCES = {
     del: ['admin', 'staff'],
     columns: [
       { key: 'title', label: 'Post', render: (d) => <div className="flex items-center gap-3"><Thumb src={d.coverImage} /><Name title={d.title} sub={`${d.category}, ${niceDate(d.publishedAt)}`} /></div> },
-      { key: 'author', label: 'Author' },
+      { key: 'author', label: 'Author', render: (d) => d.authorDoctor?.name || d.author || '—' },
       { key: 'active', label: 'Status', render: (d) => (d.active ? <Badge tone="completed">Published</Badge> : <Badge tone="cancelled">Draft</Badge>) },
     ],
     fields: [
       { name: 'title', label: 'Title', required: true, full: true },
       { name: 'category', label: 'Category', type: 'select', options: ['Health tips', 'News', 'Announcements', 'Parenting', 'Events'] },
-      { name: 'author', label: 'Author' },
+      { name: 'author', label: 'Author name', help: 'Shown when no doctor is chosen below, e.g. "Navyug Medical Center"' },
+      {
+        name: 'authorDoctor',
+        label: 'Written or reviewed by (doctor)',
+        type: 'ref',
+        endpoint: '/doctors',
+        help: 'The post then shows this doctor as the author, with a short bio and a link to their profile. Google gives more weight to health articles from a named doctor.',
+      },
       { name: 'publishedAt', label: 'Publish date', type: 'date' },
       { name: 'tags', label: 'Tags', type: 'tags' },
       { name: 'coverImage', label: 'Cover image', type: 'image', folder: 'blog' },

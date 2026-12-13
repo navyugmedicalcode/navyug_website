@@ -370,7 +370,7 @@ function Blog({ items }) {
         <div>
           <article className="group relative md:grid md:grid-cols-[1.25fr_1fr] md:items-center md:gap-10 lg:gap-14">
             <div className="overflow-hidden rounded-[var(--radius-panel)] bg-navy-50">
-              <Img src={lead.coverImage} alt="" width={1000} sizes="(max-width: 1024px) 100vw, 720px" className="aspect-[16/10] w-full" label={lead.title} />
+              <Img src={lead.coverImage} alt={lead.title} width={1000} sizes="(max-width: 1024px) 100vw, 720px" className="aspect-[16/10] w-full" label={lead.title} />
             </div>
             <div className="mt-5 md:mt-0">
               <PostMeta post={lead} />
@@ -390,7 +390,7 @@ function Blog({ items }) {
                 <li key={p._id} className="border-b border-line md:border-b-0 md:even:border-l md:even:pl-8 md:odd:pr-8">
                   <article className="group relative grid grid-cols-[5.5rem_1fr] items-start gap-4 py-5 sm:grid-cols-[8rem_1fr] sm:gap-5 sm:py-6">
                     <div className="overflow-hidden rounded-xl bg-navy-50">
-                      <Img src={p.coverImage} alt="" width={300} sizes="8rem" className="aspect-square w-full" label={p.category} />
+                      <Img src={p.coverImage} alt={p.title} width={300} sizes="8rem" className="aspect-square w-full" label={p.category} />
                     </div>
                     <div className="min-w-0">
                       <PostMeta post={p} />

@@ -184,6 +184,9 @@ const postSchema = withSlug(
       coverImage: String,
       category: { type: String, default: 'Health tips' },
       author: String,
+      // The hospital doctor who wrote or medically reviewed the post: shown as the author with a short
+      // bio and a link to their profile (Google weighs who stands behind health advice).
+      authorDoctor: ref('Doctor'),
       tags: [String],
       active: { type: Boolean, default: true },
       publishedAt: { type: Date, default: Date.now },

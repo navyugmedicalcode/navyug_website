@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 // Interface text in English and Hindi. Content from the admin panel stays as entered.
 const dict = {
@@ -125,8 +125,19 @@ const dict = {
 const LangContext = createContext({ lang: 'en', setLang: () => {}, t: (k) => k });
 
 export function LanguageProvider({ children }) {
-  const [lang, setLang] = useState(() => localStorage.getItem('navyug_lang') || 'en');
+  // The server always renders English (that is what Google indexes). A visitor's saved choice is
+  // applied right after the page hydrates, so the first browser render matches the server HTML.
+  const [lang, setLang] = useState('en');
+  const restored = useRef(false);
   useEffect(() => {
+    if (!restored.current) {
+      restored.current = true;
+      const saved = localStorage.getItem('navyug_lang');
+      if (saved && saved !== lang && dict[saved]) {
+        setLang(saved);
+        return;
+      }
+    }
     localStorage.setItem('navyug_lang', lang);
     document.documentElement.lang = lang;
   }, [lang]);

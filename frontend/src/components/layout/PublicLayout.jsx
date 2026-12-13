@@ -9,6 +9,9 @@ import { safeHref, telHref, waHref } from '../../lib/format.js';
 import { SocialIcon } from '../ui/Social.jsx';
 import Footer from './Footer.jsx';
 import { PageSkeleton } from '../ui/States.jsx';
+import { ReleaseClock } from '../../lib/clock.js';
+import { img } from '../../lib/img.js';
+import logoSmall from '../../assets/logo-96.webp';
 import { HeroSearch } from '../home/Hero.jsx';
 
 function LangToggle({ dark }) {
@@ -24,7 +27,10 @@ function LangToggle({ dark }) {
           type="button"
           onClick={() => setLang(k)}
           aria-pressed={lang === k}
-          className={`px-2.5 py-1 transition-colors ${lang === k ? (dark ? 'bg-white text-navy-900' : 'bg-navy-800 text-white') : dark ? 'text-white/70 hover:text-white' : 'text-navy-700 hover:bg-navy-50'}`}
+          lang={k}
+          // In English mode the Devanagari label uses the phone's own font, so English pages do not
+          // download the site's 100 KB Devanagari font file just for this one word.
+          className={`px-2.5 py-1 transition-colors ${k === 'hi' && lang !== 'hi' ? 'font-[system-ui,sans-serif]' : ''} ${lang === k ? (dark ? 'bg-white text-navy-900' : 'bg-navy-800 text-white') : dark ? 'text-white/70 hover:text-white' : 'text-navy-700 hover:bg-navy-50'}`}
         >
           {label}
         </button>
@@ -220,7 +226,7 @@ function MobileMenu({ onClose }) {
       <div className="animate-drawer absolute inset-y-0 right-0 flex w-[min(24rem,92vw)] flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <Link to="/" onClick={onClose} className="flex items-center gap-2.5">
-            <img src={settings.logo || '/logo-192.png'} alt="" width="36" height="36" className="h-9 w-9" />
+            <img src={settings.logo ? img(settings.logo, 96, { format: 'webp' }) : logoSmall} alt={`${settings.hospitalName} logo`} width="36" height="36" className="h-9 w-9" />
             <span className="font-display text-lg font-bold text-navy-800">Navyug</span>
           </Link>
           <div className="flex items-center gap-2">
@@ -315,7 +321,7 @@ function Header() {
     <header className={`sticky top-0 z-40 border-b bg-white/95 backdrop-blur transition-shadow ${scrolled ? 'border-line shadow-[0_6px_20px_-12px_rgb(22_34_107/0.25)]' : 'border-transparent'}`}>
       <div className="container-x flex h-16 items-center justify-between gap-4 sm:h-[4.5rem] sm:gap-6">
         <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3" aria-label={`${settings.hospitalName} home`}>
-          <img src={settings.logo || '/logo-192.png'} alt="" width="48" height="48" className="h-10 w-10 sm:h-12 sm:w-12" />
+          <img src={settings.logo ? img(settings.logo, 96, { format: 'webp' }) : logoSmall} alt={`${settings.hospitalName} logo`} width="48" height="48" className="h-10 w-10 sm:h-12 sm:w-12" />
           <span className="leading-tight">
             <span className="block font-display text-[1.2rem] font-bold tracking-tight text-navy-800 sm:text-[1.35rem]">Navyug</span>
             <span className="block text-[0.68rem] font-semibold tracking-[0.08em] text-navy-500 sm:text-[0.72rem]">Medical Center</span>
@@ -451,8 +457,11 @@ export default function PublicLayout() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  const { settings } = useSite();
   return (
     <div className="flex min-h-screen flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+      {/* Proves ownership to Google Search Console (admin → Settings). React moves it into <head>. */}
+      {settings.seo?.googleVerification && <meta name="google-site-verification" content={settings.seo.googleVerification} />}
       <a href="#main" className="sr-only z-[60] rounded-lg bg-navy-900 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Skip to content
       </a>
@@ -463,6 +472,7 @@ export default function PublicLayout() {
         {/* Header and footer stay put; only the page area shimmers while its code loads. */}
         <Suspense fallback={<PageSkeleton />}>
           <Outlet />
+          <ReleaseClock />
         </Suspense>
       </main>
       <Footer />

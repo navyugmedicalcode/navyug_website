@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { img, srcSet } from '../../lib/img.js';
+import { img, modernSources, srcSet } from '../../lib/img.js';
+import Breadcrumbs from './Breadcrumbs.jsx';
 
 const U = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1600&q=70`;
 
@@ -23,23 +24,33 @@ export const HERO_IMAGES = {
  * Inner-page banner: the page's photograph under a navy wash that is solid where
  * the text sits and clears towards the right, with the title and intro in white.
  */
-export default function PageHero({ title, intro, children, aside, compact, image }) {
+/**
+ * `crumbs`: pages between Home and this one for the breadcrumb trail ([{ label, to }]); `crumb`: this
+ * page's short name in the trail (defaults to the title).
+ */
+export default function PageHero({ title, intro, children, aside, compact, image, crumbs = [], crumb }) {
   const src = HERO_IMAGES[image] || image;
   const [broken, setBroken] = useState(false);
   const photo = src && !broken;
   return (
     <header className="relative isolate overflow-hidden bg-navy-950 text-white">
       {photo ? (
+        <picture className="contents">
+          {modernSources(src, [480, 640, 800, 1200, 1600, 2000], '(max-width: 767px) 60vw, 100vw', { eco: true })?.map((s) => (
+            <source key={s.type} {...s} />
+          ))}
         <img
-          src={img(src, 1600)}
-          srcSet={srcSet(src, [800, 1200, 1600, 2000])}
-          sizes="100vw"
-          alt=""
+          // Under the navy wash, phones (85% solid) get a smaller, more compressed copy.
+          src={img(src, 1600, { eco: true })}
+          srcSet={srcSet(src, [480, 640, 800, 1200, 1600, 2000], { eco: true })}
+          sizes="(max-width: 767px) 60vw, 100vw"
+          alt={title}
           fetchPriority="high"
           decoding="async"
           onError={() => setBroken(true)}
           className="absolute inset-0 -z-20 h-full w-full object-cover"
         />
+        </picture>
       ) : (
         <Rays className="pointer-events-none absolute -bottom-24 -right-16 -z-20 h-[30rem] w-[30rem] text-white/[0.06]" />
       )}
@@ -52,6 +63,7 @@ export default function PageHero({ title, intro, children, aside, compact, image
       <div className={`container-x relative ${compact ? 'py-7 sm:py-12' : 'py-9 sm:py-20'}`}>
         <div className="flex flex-col gap-6 sm:gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
+            <Breadcrumbs dark items={crumbs} current={crumb || title} className={compact ? 'mb-2 sm:mb-3' : 'mb-3 sm:mb-5'} />
             <h1 className={`h-section !text-white ${compact ? '' : 'sm:text-5xl'}`}>{title}</h1>
             {intro && <p className={`max-w-[60ch] text-[0.95rem] text-white/80 sm:text-lg ${compact ? 'mt-2' : 'mt-2 sm:mt-4'}`}>{intro}</p>}
             {children}

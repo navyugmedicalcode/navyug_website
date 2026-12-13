@@ -47,7 +47,7 @@ export default function Doctors() {
   return (
     <>
       <Seo title="Doctors & OPD timings" description="Find a doctor at Navyug Medical Center by name, department or speciality, see weekly OPD timings and book an appointment online." />
-      <PageHero compact image="doctors" title="Doctors and OPD timings" intro="Search by name or speciality, check which days a doctor sits in OPD, and book a slot online." />
+      <PageHero crumb="Doctors" compact image="doctors" title="Doctors and OPD timings" intro="Search by name or speciality, check which days a doctor sits in OPD, and book a slot online." />
 
       <section className="section !pt-0 sm:!pt-10">
         <div className="container-x">

@@ -13,7 +13,15 @@ export const RX = {
   pincode: /^[1-9]\d{5}$/,
   whatsapp: /^\+?\d{10,15}$/,
   gaId: /^G-[A-Z0-9]{4,20}$/,
+  // Google Search Console HTML-tag verification code (the content="…" part of the meta tag).
+  googleVerification: /^[A-Za-z0-9_-]{10,100}$/,
   gstin: /^[0-9A-Z]{15}$/,
+};
+
+/** Search Console shows a whole tag: <meta name="google-site-verification" content="CODE" />. Keep only CODE. */
+export const verificationCode = (v) => {
+  const s = String(v ?? '').trim();
+  return (/content\s*=\s*["']([^"']+)["']/i.exec(s)?.[1] || s).trim();
 };
 
 export const isEmail = (v) => typeof v === 'string' && v.length <= 254 && RX.email.test(v);
@@ -128,6 +136,7 @@ export function checkField(field, value, values = {}) {
     if (n === 'whatsapp' && !RX.whatsapp.test(v.replace(/[\s-]/g, ''))) return 'Enter the number with country code, e.g. 919876543210.';
     if (n === 'pincode' && !RX.pincode.test(v)) return 'Enter a 6-digit PIN code.';
     if (n === 'gaId' && !RX.gaId.test(v)) return 'Google Analytics ID looks like G-XXXXXXXXXX.';
+    if (n === 'googleVerification' && !RX.googleVerification.test(verificationCode(v))) return 'Paste the code from Google Search Console (the HTML tag option).';
     if (n === 'gstin' && !RX.gstin.test(v.toUpperCase())) return 'GSTIN has 15 letters and digits.';
     if (field.personName && !RX.personName.test(v)) return 'Use letters, spaces, dots and hyphens only.';
     if (field.pattern && !field.pattern.test(v)) return field.patternMessage || 'Check the format.';

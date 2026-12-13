@@ -32,7 +32,7 @@ export function PartnerMark({ partner, size = 'md' }) {
   if (partner.logo)
     return (
       <span className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-white ring-1 ring-inset ring-line ${box}`}>
-        <Img src={partner.logo} alt="" width={120} className="h-full w-full !object-contain p-1" />
+        <Img src={partner.logo} alt={`${partner.name} logo`} width={120} className="h-full w-full !object-contain p-1" />
       </span>
     );
   return <span className={`grid shrink-0 place-items-center rounded-lg font-semibold tracking-wide ${box} ${MARK_TONE[partner.type] || MARK_TONE.insurance}`}>{markFor(partner.name)}</span>;
@@ -172,7 +172,7 @@ export function AccreditationSeal({ partner, size = 'md' }) {
         })}
       </svg>
       {partner.logo ? (
-        <Img src={partner.logo} alt="" width={160} className="relative h-[58%] w-[58%] !object-contain" />
+        <Img src={partner.logo} alt={`${partner.name} logo`} width={160} className="relative h-[58%] w-[58%] !object-contain" />
       ) : (
         <span className={`relative text-center font-display font-semibold leading-none text-navy-800 ${size === 'sm' ? 'text-base' : label.length > 4 ? 'text-xl' : 'text-2xl'}`}>{label}</span>
       )}

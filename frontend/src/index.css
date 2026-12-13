@@ -6,7 +6,7 @@
    Red is reserved for emergency, green for "available".
 ------------------------------------------------------------------- */
 @theme {
-  --font-display: 'Eczar', Georgia, 'Noto Serif Devanagari', serif;
+  --font-display: 'Eczar Variable', 'Eczar', Georgia, 'Noto Serif Devanagari', serif;
   --font-sans: 'Mukta', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --color-navy-50: #eef1fa;

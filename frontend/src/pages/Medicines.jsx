@@ -191,7 +191,7 @@ export default function Medicines() {
         title="Pharmacy: medicine prices and stock"
         description={`${settings.hospitalName} pharmacy: drug licence, appointed pharmacist, and the brand, generic name, manufacturer, purchase price, sale price and stock of every medicine, as required by FSDA Uttar Pradesh.`}
       />
-      <PageHero
+      <PageHero crumb="Medicines"
         image="medicines"
         title="Pharmacy: medicine prices and stock"
         intro="Every medicine sold at our hospital pharmacy, with its manufacturer, purchase price and the price you pay. Prescription medicines are given only against a valid prescription."

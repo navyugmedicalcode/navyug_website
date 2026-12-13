@@ -20,7 +20,7 @@ function TreatmentCard({ tr, showDept }) {
       {/* Phones: a list row with a square thumbnail; sm+: a card with a wide photo. */}
       <article className="group relative flex w-full flex-row overflow-hidden rounded-2xl border border-line bg-white transition-colors hover:border-navy-300 active:bg-mist sm:flex-col sm:rounded-[var(--radius-panel)]">
         <div className="relative w-[6.5rem] shrink-0 overflow-hidden bg-navy-50 sm:aspect-[16/9] sm:w-auto">
-          <Img src={tr.image} alt="" width={640} sizes="(max-width: 640px) 120px, 400px" className="absolute inset-0 h-full w-full sm:static" label={tr.name} />
+          <Img src={tr.image} width={640} sizes="(max-width: 640px) 120px, 400px" className="absolute inset-0 h-full w-full sm:static" label={tr.name} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-5">
           {showDept && tr.department?.name && <p className="mb-0.5 truncate text-[0.8rem] font-semibold text-marigold-deep sm:mb-1 sm:text-sm">{tr.department.name}</p>}
@@ -116,7 +116,7 @@ export default function Treatments() {
   return (
     <>
       <Seo title="Treatments & procedures" description="Treatments and procedures at Navyug Medical Center: what they treat, how they are done, how long they take and what recovery looks like." />
-      <PageHero compact image="treatments" title="Treatments and procedures" intro="Start with what you feel or the treatment your doctor mentioned. Each page explains how it is done and what recovery looks like.">
+      <PageHero crumb="Treatments" compact image="treatments" title="Treatments and procedures" intro="Start with what you feel or the treatment your doctor mentioned. Each page explains how it is done and what recovery looks like.">
         <div className="mt-5 max-w-2xl sm:mt-8">
           <div className="relative">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-navy-400 sm:left-5 sm:h-6 sm:w-6" aria-hidden="true" />

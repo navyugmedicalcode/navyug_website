@@ -1,6 +1,6 @@
 import './plugins.js'; // must stay first: registers validation before models compile
 import mongoose from 'mongoose';
-import { RX } from '../utils/validators.js';
+import { RX, verificationCode } from '../utils/validators.js';
 
 const { Schema } = mongoose;
 
@@ -81,7 +81,15 @@ const settingsSchema = new Schema(
     seo: {
       metaTitle: String,
       metaDescription: String,
+      // Picture shown when a page without its own photo is shared on WhatsApp, Facebook, X or LinkedIn.
+      shareImage: String,
       gaId: { type: String, validate: { validator: (v) => !v || RX.gaId.test(v), message: 'Google Analytics ID looks like G-XXXXXXXXXX.' } },
+      // Google Search Console ownership check; the website puts it in every public page's <head>.
+      googleVerification: {
+        type: String,
+        set: verificationCode,
+        validate: { validator: (v) => !v || RX.googleVerification.test(v), message: 'Paste the code from Google Search Console (the HTML tag option).' },
+      },
     },
   },
   { timestamps: true }
